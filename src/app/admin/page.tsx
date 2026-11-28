@@ -644,23 +644,44 @@ export default function AdminPage() {
                       <p className="text-xs text-slate-400">{c.specialty} • {c.ageGroup}</p>
                       <p className="text-xs font-mono text-amber-400 mt-1">الكود: {c.accessCode}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (confirmDeleteId !== `coach_${c.id}`) {
-                          setConfirmDeleteId(`coach_${c.id}`);
-                          setFeedback(`اضغط "حذف" مرة أخرى لتأكيد حذف المدرب ${c.name}`);
-                          return;
-                        }
-                        await deleteCoach(c.id);
-                        setCoachesList((prev) => prev.filter((item) => item.id !== c.id));
-                        setConfirmDeleteId(null);
-                        setFeedback(`تم حذف المدرب ${c.name} نهائياً ✓`);
-                      }}
-                      className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-xs font-bold"
-                    >
-                      حذف
-                    </button>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      {c.accessCode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof navigator !== "undefined" && navigator.clipboard) {
+                              navigator.clipboard.writeText(c.accessCode || "");
+                              setNotice(`تم نسخ كود المدرب ${c.name}: ${c.accessCode} ✓`);
+                              setTimeout(() => setNotice(""), 2500);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 text-xs font-bold"
+                        >
+                          نسخ
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (confirmDeleteId !== `coach_${c.id}`) {
+                            setConfirmDeleteId(`coach_${c.id}`);
+                            setFeedback(`اضغط "تأكيد حذف" مرة أخرى لحذف المدرب ${c.name}`);
+                            return;
+                          }
+                          await deleteCoach(c.id);
+                          setCoachesList((prev) => prev.filter((item) => item.id !== c.id));
+                          setConfirmDeleteId(null);
+                          setFeedback(`تم حذف المدرب ${c.name} نهائياً ✓`);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                          confirmDeleteId === `coach_${c.id}`
+                            ? "bg-rose-600 text-white"
+                            : "bg-rose-950/60 hover:bg-rose-900/60 text-rose-300"
+                        }`}
+                      >
+                        {confirmDeleteId === `coach_${c.id}` ? "تأكيد حذف" : "حذف"}
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -885,6 +906,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
