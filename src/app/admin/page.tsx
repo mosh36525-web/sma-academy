@@ -189,38 +189,37 @@ export default function AdminPage() {
         </a>
       </div>
 
-      <div className="max-w-6xl mx-auto bg-[#111827] border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs text-amber-400 font-bold">البريد الإلكتروني الحالي للتحقق من صلاحية الإدارة:</p>
+      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 bg-[#111827] border border-slate-800 rounded-2xl p-4">
+        <div>
+          <p className="text-xs text-amber-400 font-bold">دخول الإدارة الآمن</p>
           <p className="text-xs text-slate-400">
-            الأدمن الأساسي المعتمد مبدئياً: <span className="text-white font-semibold">{SUPER_ADMIN_EMAIL}</span>
+            أدخل رمز الدخول السري الخاص بالإدارة للوصول إلى لوحة التحكم.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <form onSubmit={handlePinUnlock} className="flex flex-wrap items-center gap-2">
           <input
-            type="email"
-            value={activeEmail}
-            onChange={(e) => handleSwitchEmail(e.target.value)}
-            placeholder="أدخل إيميل الأدمن"
+            type="password"
+            value={adminPinInput}
+            onChange={(e) => setAdminPinInput(e.target.value)}
+            placeholder="أدخل رمز الإدارة السري"
             className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
           />
           <button
-            type="button"
-            onClick={() => handleSwitchEmail(SUPER_ADMIN_EMAIL)}
-            className="px-3.5 py-2.5 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold"
+            type="submit"
+            className="px-4 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition"
           >
-            دخول بحسابك الرئيسي
+            {adminUnlocked ? "تم التحقق ✓" : "دخول الإدارة"}
           </button>
-        </div>
+        </form>
       </div>
 
       {feedback && (
-        <div className="max-w-6xl mx-auto bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm font-semibold">
+        <div className="max-w-6xl mx-auto px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
           {feedback}
         </div>
       )}
 
-      {!isAuthorized ? (
+      {!adminUnlocked ? (
         <div className="max-w-xl mx-auto bg-[#111827] border border-red-900/60 rounded-2xl p-8 text-center space-y-3">
           <Lock className="w-10 h-10 text-red-400 mx-auto" />
           <h2 className="text-lg font-extrabold text-white">لوحة الإدارة محمية</h2>
@@ -428,6 +427,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
