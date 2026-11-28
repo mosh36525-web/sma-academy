@@ -27,7 +27,19 @@ export default function RootLayout({
     <html lang="ar" dir="rtl">
       <body className={`${cairo.className} bg-[#0B1120] text-slate-100 antialiased`}>
         {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ("serviceWorker" in navigator) {
+                window.addEventListener("load", function () {
+                  navigator.serviceWorker.register("/sw.js").catch(function () {});
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );
 }
+

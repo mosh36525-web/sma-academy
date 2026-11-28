@@ -64,6 +64,8 @@ export default function AdminPage() {
   const [memberSearch, setMemberSearch] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [newAdminPin, setNewAdminPin] = useState("");
+  const [confirmAdminPin, setConfirmAdminPin] = useState("");
 
   useEffect(() => {
     const savedEmail = getSavedAdminEmail();
@@ -82,9 +84,8 @@ export default function AdminPage() {
       setPlayers(loadedPlayers);
       setCoachesList(Array.isArray(loadedCoaches) ? loadedCoaches : []);
     })();
-    const expectedAdminPin = (
-    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
-  ).trim();
+    const storedPin = typeof window !== "undefined" ? localStorage.getItem("sma_admin_pin") : null;
+    const expectedAdminPin = (storedPin || process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026").trim();
 
   const generatePlayerCode = () => {
     const rand = Math.floor(1000 + Math.random() * 9000);
@@ -322,9 +323,8 @@ export default function AdminPage() {
     savePlayers(updated);
   };
 
-  const expectedAdminPin = (
-    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
-  ).trim();
+  const storedPin = typeof window !== "undefined" ? localStorage.getItem("sma_admin_pin") : null;
+    const expectedAdminPin = (storedPin || process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026").trim();
 
   const generatePlayerCode = () => {
     const rand = Math.floor(1000 + Math.random() * 9000);
@@ -634,6 +634,50 @@ export default function AdminPage() {
             </form>
           </section>
 
+                    <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-white">تغيير باسورد (PIN) دخول لوحة الإدارة</h2>
+            <p className="text-xs text-slate-400">
+              يمكنك تحديث رمز الدخول الإداري ليُستخدم عند قفل وفتح لوحة الإدارة على هذا الجهاز.
+            </p>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <input
+                type="password"
+                value={newAdminPin}
+                onChange={(e) => setNewAdminPin(e.target.value)}
+                placeholder="الباسورد / الرمز الجديد *"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="password"
+                value={confirmAdminPin}
+                onChange={(e) => setConfirmAdminPin(e.target.value)}
+                placeholder="تأكيد الباسورد الجديد *"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newAdminPin.trim();
+                  if (trimmed.length < 4) {
+                    setFeedback("يرجى إدخال باسورد لا يقل عن 4 أحرف أو أرقام.");
+                    return;
+                  }
+                  if (trimmed !== confirmAdminPin.trim()) {
+                    setFeedback("الباسورد وتأكيد الباسورد غير متطابقين.");
+                    return;
+                  }
+                  localStorage.setItem("sma_admin_pin", trimmed);
+                  setNewAdminPin("");
+                  setConfirmAdminPin("");
+                  setFeedback("تم تحديث باسورد دخول لوحة الإدارة بنجاح ✓");
+                }}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition"
+              >
+                حفظ الباسورد الجديد
+              </button>
+            </div>
+          </section>
+
           <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
             <h2 className="text-base font-extrabold text-white">المدربون المسجلون وأكواد الدخول</h2>
             {coachesList.length === 0 ? (
@@ -779,9 +823,8 @@ export default function AdminPage() {
                         ? "قارب على الانتهاء"
                         : "منتهي";
 
-                    const expectedAdminPin = (
-    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
-  ).trim();
+                    const storedPin = typeof window !== "undefined" ? localStorage.getItem("sma_admin_pin") : null;
+    const expectedAdminPin = (storedPin || process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026").trim();
 
   const generatePlayerCode = () => {
     const rand = Math.floor(1000 + Math.random() * 9000);
@@ -909,6 +952,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 

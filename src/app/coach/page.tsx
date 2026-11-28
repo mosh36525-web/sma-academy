@@ -148,6 +148,48 @@ export default function CoachPage() {
     setTimeout(() => setNotice(""), 3000);
   };
 
+    const triggerStrongCallupAlert = (title: string, body: string) => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      }
+    } catch {
+      // ignore audio error
+    }
+
+    if (typeof window !== "undefined" && "Notification" in window) {
+      const showNotif = () => {
+        try {
+          new Notification(title, {
+            body,
+            icon: "/icon.svg",
+            badge: "/icon.svg",
+            tag: "sma-callup-alert",
+          });
+        } catch {
+          // ignore notification error
+        }
+      };
+      if (Notification.permission === "granted") {
+        showNotif();
+      } else if (Notification.permission === "default") {
+        Notification.requestPermission().then((perm) => {
+          if (perm === "granted") showNotif();
+        }).catch(() => {});
+      }
+    }
+  };
+
   const handleCreateCallup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!opponent.trim() || selectedSquad.length === 0) {
@@ -175,6 +217,7 @@ export default function CoachPage() {
     setOpponent("");
     setSelectedSquad([]);
     setNotice("تم إرسال استدعاء المباراة للاعبين المختارين ✓");
+    triggerStrongCallupAlert("استدعاء جديد من أكاديمية SMA", "تم إرسال استدعاء مباراة ضد  في  الساعة ");
     setTimeout(() => setNotice(""), 3000);
   };
 
@@ -409,3 +452,4 @@ export default function CoachPage() {
     </div>
   );
 }
+

@@ -16,6 +16,35 @@ import { HERO_IMAGE, SHOWCASE_GALLERY } from "@/config/media";
 export default function HomePage() {
   const [livePlayersCount, setLivePlayersCount] = useState<number>(0);
   const [liveCoachesCount, setLiveCoachesCount] = useState<number>(0);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [installedApp, setInstalledApp] = useState(false);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setInstalledApp(true);
+      setDeferredPrompt(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      setDeferredPrompt(null);
+    } else {
+      alert("لتثبيت التطبيق على الهاتف: من قائمة المتصفح اختر 'إضافة إلى الشاشة الرئيسية' (Add to Home Screen).");
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -338,6 +367,7 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
 
