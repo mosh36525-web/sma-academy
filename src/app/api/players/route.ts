@@ -57,6 +57,7 @@ export async function POST(req: Request) {
       [
         id, name, ageGroup, position, phone, subscriptionStatus, subscriptionUntil,
         attendanceRate, technicalRating, physicalRating, disciplineRating, coachNotes,
+        coachName, avatarUrl, accessCode,
       ]
     );
 
@@ -80,4 +81,5 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }
 }
+
 

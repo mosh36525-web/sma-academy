@@ -164,6 +164,9 @@ function mapDbPlayer(row: any): PlayerRecord {
     number: Number(row.number ?? 10),
     ageGroup: String(row.age_group ?? row.ageGroup ?? "تحت 15"),
     position: String(row.position ?? "وسط"),
+    coachName: String(row.coach_name ?? row.coachName ?? ""),
+    avatarUrl: String(row.avatar_url ?? row.avatarUrl ?? ""),
+    accessCode: String(row.access_code ?? row.accessCode ?? "").trim().toUpperCase(),
     phone: String(row.phone ?? ""),
     subscriptionStatus,
     subscriptionUntil: subUntil,
@@ -509,5 +512,6 @@ export async function fetchTrialRequests(): Promise<TrialRequest[]> {
 }
 
 export const loadTrialRequests = fetchTrialRequests;
+
 
 
