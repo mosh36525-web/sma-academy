@@ -36,14 +36,28 @@ export default function HomePage() {
     };
   }, []);
 
+  const [installHint, setInstallHint] = useState("");
+
   const handleInstallClick = async () => {
-    if (deferredPrompt) {
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      setDeferredPrompt(null);
-    } else {
-      alert("لتثبيت التطبيق على الهاتف: من قائمة المتصفح اختر 'إضافة إلى الشاشة الرئيسية' (Add to Home Screen).");
+    const promptEvent = deferredPrompt || (window as any).__smaDeferredPrompt;
+    if (promptEvent) {
+      try {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice?.outcome === "accepted") {
+          setInstalledApp(true);
+        }
+      } catch {
+        // ignore
+      } finally {
+        setDeferredPrompt(null);
+        (window as any).__smaDeferredPrompt = null;
+      }
+      return;
     }
+
+    setInstallHint("من قائمة المتصفح (⋮ أو المشاركة) اختر: إضافة إلى الشاشة الرئيسية / تثبيت التطبيق");
+    setTimeout(() => setInstallHint(""), 5000);
   };
 
   useEffect(() => {
@@ -376,6 +390,7 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
 
