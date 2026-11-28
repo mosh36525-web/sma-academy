@@ -70,7 +70,7 @@ export default function AdminPage() {
     setActiveEmail(savedEmail);
     let active = true;
     (async () => {
-      const [loadedAdmins, loadedGallery, loadedPlayers] = await Promise.all([
+      const [loadedAdmins, loadedGallery, loadedPlayers, loadedCoaches] = await Promise.all([
         loadAdmins(),
         loadGallery(),
         loadPlayers(),
@@ -80,6 +80,7 @@ export default function AdminPage() {
       setAdmins(loadedAdmins);
       setGallery(loadedGallery as unknown as ShowcaseItem[]);
       setPlayers(loadedPlayers);
+      setCoachesList(Array.isArray(loadedCoaches) ? loadedCoaches : []);
     })();
     const expectedAdminPin = (
     process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
@@ -287,14 +288,16 @@ export default function AdminPage() {
     const handleRefreshAll = async () => {
     setIsRefreshing(true);
     try {
-      const [loadedAdmins, loadedGallery, loadedPlayers] = await Promise.all([
+      const [loadedAdmins, loadedGallery, loadedPlayers, loadedCoaches] = await Promise.all([
         loadAdmins(),
         loadGallery(),
         loadPlayers(),
+        loadCoaches(),
       ]);
       setAdmins(loadedAdmins);
       setGallery(loadedGallery as unknown as ShowcaseItem[]);
       setPlayers(loadedPlayers);
+      setCoachesList(Array.isArray(loadedCoaches) ? loadedCoaches : []);
       setFeedback("تم تحديث جميع البيانات من قاعدة البيانات ✓");
     } finally {
       setIsRefreshing(false);
@@ -906,6 +909,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
