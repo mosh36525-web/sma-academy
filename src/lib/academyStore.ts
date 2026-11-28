@@ -54,6 +54,7 @@ export interface MatchCallup {
   notes?: string;
   message?: string;
   responses?: Record<string, "CONFIRMED" | "APOLOGIZED" | "PENDING" | string>;
+  expired?: boolean;
   playerIds: string[];
   selectedPlayerIds?: string[];
   sentAt?: string;
@@ -592,6 +593,7 @@ export async function deleteCoach(id: string): Promise<void> {
     // ignore
   }
 }
+
 
 
 

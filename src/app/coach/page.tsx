@@ -232,6 +232,13 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
+    const handleMarkCallupExpired = async (callup: MatchCallup) => {
+    const updated: MatchCallup = { ...callup, expired: true };
+    setSentCallups((prev) => prev.map((item) => (item.id === callup.id ? updated : item)));
+    await saveCallups([updated, ...sentCallups.filter((item) => item.id !== updated.id)]);
+    setNotice(`تم إنهاء استدعاء "${callup.matchTitle || callup.opponent || "مباراة"}" وإخفاؤه من عند اللاعبين.`);
+  };
+
   const handleCreateCallup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!opponent.trim() || selectedSquad.length === 0) {
@@ -326,6 +333,19 @@ export default function CoachPage() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
                       <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
+                    {!c.expired ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkCallupExpired(c)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold transition"
+                      >
+                        انتهى موعد المباراة
+                      </button>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-bold">
+                        منتهي
+                      </span>
+                    )}
                     </div>
                     <p className="text-xs text-slate-400">{c.location || c.venue || "ملعب الأكاديمية"}</p>
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -545,6 +565,19 @@ export default function CoachPage() {
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
                       <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
+                    {!c.expired ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkCallupExpired(c)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold transition"
+                      >
+                        انتهى موعد المباراة
+                      </button>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-[11px] font-bold">
+                        منتهي
+                      </span>
+                    )}
                     </div>
                     <p className="text-xs text-slate-400">{c.location || c.venue || "ملعب الأكاديمية"}</p>
                     <div className="flex flex-wrap gap-2 pt-1">
@@ -576,6 +609,9 @@ export default function CoachPage() {
     </div>
   );
 }
+
+
+
 
 
 

@@ -62,6 +62,30 @@ export default function PlayerPage() {
     }
   };
 
+    const buildCallupRemainingText = (c: MatchCallup, refNow: number) => {
+    const rawDateStr = String(c.matchDate || "").trim();
+    const rawTimeStr = String(c.matchTime || c.gatheringTime || "").trim();
+    const combinedCandidate = rawTimeStr ? `${rawDateStr} ${rawTimeStr}` : rawDateStr;
+    const parsedTarget = Date.parse(combinedCandidate);
+    if (Number.isNaN(parsedTarget)) {
+      return rawDateStr ? `الموعد: ${rawDateStr}${rawTimeStr ? ` • ${rawTimeStr}` : ""}` : "موعد المباراة قريب";
+    }
+    const baseNow = refNow > 0 ? refNow : Date.now();
+    const diffMs = parsedTarget - baseNow;
+    if (diffMs <= 0) {
+      return "بدأ موعد المباراة أو انتهى وقتها";
+    }
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    if (days > 0) {
+      return `فاضل على الماتش: ${days}ي ${hours}س ${mins}د ${secs}ث`;
+    }
+    return `فاضل على الماتش: ${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  };
+
   const notifyPlayerCallup = (title: string, body: string) => {
     void playAlertTone();
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
@@ -70,8 +94,9 @@ export default function PlayerPage() {
           body,
           icon: "/icon.svg",
           badge: "/icon.svg",
-          tag: "sma-player-callup",
-        });
+          tag: "sma-callup-countdown",
+          requireInteraction: true,
+        } as NotificationOptions);
       } catch {
         // ignore
       }
@@ -83,7 +108,12 @@ export default function PlayerPage() {
     const perm = await Notification.requestPermission();
     setNotifPermission(perm);
     if (perm === "granted") {
-      notifyPlayerCallup("تم تفعيل إشعارات أكاديمية SMA", "ستصلك تنبيهات فورية عند إرسال أي استدعاء جديد.");
+      const activeC = callups.find((item) => !item.expired && (player ? (item.selectedPlayerIds ?? item.playerIds ?? []).includes(player.id) : false));
+      if (activeC) {
+        notifyPlayerCallup(`استدعاء: ${activeC.matchTitle || activeC.opponent || "مباراة"}`, `${buildCallupRemainingText(activeC, Date.now())} • الملعب: ${activeC.location || activeC.venue || "ملعب الأكاديمية"}`);
+      } else {
+        notifyPlayerCallup("تم تفعيل إشعارات أكاديمية SMA", "ستصلك تنبيهات فورية عند إرسال أي استدعاء جديد.");
+      }
     }
   };
   const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
@@ -166,7 +196,8 @@ export default function PlayerPage() {
             seenCallupIdsRef.current.add(c.id);
             if (!isFirstLoad) {
               const title = `استدعاء جديد: ${c.matchTitle || c.opponent || "مباراة"}`;
-              const body = `الموعد: ${c.matchDate || c.matchTime || ""} • الملعب: ${c.location || c.venue || "ملعب الأكاديمية"}`;
+              const remText = buildCallupRemainingText(c, Date.now());
+              const body = `${remText} • الملعب: ${c.location || c.venue || "ملعب الأكاديمية"}`;
               notifyPlayerCallup(title, body);
               showToast(`وصل استدعاء جديد: ${c.matchTitle || c.opponent || "مباراة"}`);
             }
@@ -181,9 +212,7 @@ export default function PlayerPage() {
     return () => clearInterval(timer);
   }, [player?.id]);
 
-  const latestCallup = callups.find((c) =>
-    player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
-  );
+  const latestCallup = callups.find((c) => !c.expired && (player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false));
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -541,6 +570,8 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+
 
 
 
