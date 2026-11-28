@@ -35,6 +35,16 @@ export default function AdminPage() {
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [gallery, setGallery] = useState<ShowcaseItem[]>([]);
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
+  const [playerName, setPlayerName] = useState("");
+  const [playerNumber, setPlayerNumber] = useState("");
+  const [playerAgeGroup, setPlayerAgeGroup] = useState("تحت 14 سنة");
+  const [playerPosition, setPlayerPosition] = useState("وسط");
+  const [playerCoachName, setPlayerCoachName] = useState("كابتن أحمد");
+  const [playerPhone, setPlayerPhone] = useState("");
+  const [playerAvatarUrl, setPlayerAvatarUrl] = useState("");
+  const [playerAccessCode, setPlayerAccessCode] = useState("");
+  const [playerSubEnd, setPlayerSubEnd] = useState("2027-06-30");
+  const [lastCreatedCode, setLastCreatedCode] = useState("");
 
   const [imgTitle, setImgTitle] = useState("");
   const [imgTag, setImgTag] = useState("تدريبات");
@@ -60,6 +70,76 @@ export default function AdminPage() {
     const expectedAdminPin = (
     process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
   ).trim();
+
+  const generatePlayerCode = () => {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `SMA-${rand}`;
+  };
+
+  const handlePlayerPhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPlayerAvatarUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddPlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = playerName.trim();
+    if (!cleanName) {
+      setFeedback("يرجى إدخال اسم اللاعب أولاً.");
+      return;
+    }
+
+    const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
+    const numParsed = Number(playerNumber);
+    const newPlayer: PlayerRecord = {
+      id: `player-${Date.now()}`,
+      name: cleanName,
+      number: Number.isFinite(numParsed) && numParsed > 0 ? numParsed : undefined,
+      ageGroup: playerAgeGroup.trim() || "تحت 14 سنة",
+      position: playerPosition.trim() || "وسط",
+      coachName: playerCoachName.trim() || undefined,
+      phone: playerPhone.trim() || undefined,
+      avatarUrl: playerAvatarUrl.trim() || undefined,
+      accessCode: code,
+      subscriptionStatus: "ACTIVE",
+      subscriptionEnd: playerSubEnd || "2027-06-30",
+      attendanceRate: 100,
+      commitmentScore: 100,
+      technicalRating: 7.5,
+      physicalRating: 7.5,
+      disciplineRating: 8.0,
+      overallRating: 7.7,
+      skills: {
+        passing: 75,
+        shooting: 72,
+        dribbling: 76,
+        pace: 78,
+        defense: 70,
+        tactics: 74,
+        discipline: 85,
+      },
+      badges: ["مسجل حديثاً"],
+      coachNotes: "تم تسجيل اللاعب وإصدار كود الدخول الخاص به.",
+    };
+
+    const nextPlayers = [newPlayer, ...players];
+    setPlayers(nextPlayers);
+    await savePlayers(nextPlayers);
+    setLastCreatedCode(code);
+    setPlayerName("");
+    setPlayerNumber("");
+    setPlayerPhone("");
+    setPlayerAvatarUrl("");
+    setPlayerAccessCode("");
+    setFeedback(`تم حفظ اللاعب "${cleanName}" بنجاح. كود الدخول: ${code}`);
+  };
 
   const handlePinUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,6 +235,76 @@ export default function AdminPage() {
     process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
   ).trim();
 
+  const generatePlayerCode = () => {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `SMA-${rand}`;
+  };
+
+  const handlePlayerPhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPlayerAvatarUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddPlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = playerName.trim();
+    if (!cleanName) {
+      setFeedback("يرجى إدخال اسم اللاعب أولاً.");
+      return;
+    }
+
+    const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
+    const numParsed = Number(playerNumber);
+    const newPlayer: PlayerRecord = {
+      id: `player-${Date.now()}`,
+      name: cleanName,
+      number: Number.isFinite(numParsed) && numParsed > 0 ? numParsed : undefined,
+      ageGroup: playerAgeGroup.trim() || "تحت 14 سنة",
+      position: playerPosition.trim() || "وسط",
+      coachName: playerCoachName.trim() || undefined,
+      phone: playerPhone.trim() || undefined,
+      avatarUrl: playerAvatarUrl.trim() || undefined,
+      accessCode: code,
+      subscriptionStatus: "ACTIVE",
+      subscriptionEnd: playerSubEnd || "2027-06-30",
+      attendanceRate: 100,
+      commitmentScore: 100,
+      technicalRating: 7.5,
+      physicalRating: 7.5,
+      disciplineRating: 8.0,
+      overallRating: 7.7,
+      skills: {
+        passing: 75,
+        shooting: 72,
+        dribbling: 76,
+        pace: 78,
+        defense: 70,
+        tactics: 74,
+        discipline: 85,
+      },
+      badges: ["مسجل حديثاً"],
+      coachNotes: "تم تسجيل اللاعب وإصدار كود الدخول الخاص به.",
+    };
+
+    const nextPlayers = [newPlayer, ...players];
+    setPlayers(nextPlayers);
+    await savePlayers(nextPlayers);
+    setLastCreatedCode(code);
+    setPlayerName("");
+    setPlayerNumber("");
+    setPlayerPhone("");
+    setPlayerAvatarUrl("");
+    setPlayerAccessCode("");
+    setFeedback(`تم حفظ اللاعب "${cleanName}" بنجاح. كود الدخول: ${code}`);
+  };
+
   const handlePinUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (adminPinInput.trim() === expectedAdminPin) {
@@ -230,6 +380,111 @@ export default function AdminPage() {
       ) : (
         <div className="max-w-6xl mx-auto space-y-10">
           <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-400" />
+                <h2 className="text-base font-extrabold text-white">إضافة لاعب جديد وإصدار كود الدخول</h2>
+              </div>
+              {lastCreatedCode && (
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+                  آخر كود دخول: <span className="font-mono tracking-wider">{lastCreatedCode}</span>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleAddPlayer} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <input
+                type="text"
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="اسم اللاعب الكامل *"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="number"
+                value={playerNumber}
+                onChange={(e) => setPlayerNumber(e.target.value)}
+                placeholder="رقم القميص (مثال: 10)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerAgeGroup}
+                onChange={(e) => setPlayerAgeGroup(e.target.value)}
+                placeholder="الفئة العمرية (مثال: تحت 14 سنة)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerPosition}
+                onChange={(e) => setPlayerPosition(e.target.value)}
+                placeholder="المركز (مثال: وسط / مهاجم)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerCoachName}
+                onChange={(e) => setPlayerCoachName(e.target.value)}
+                placeholder="اسم المدرب المسؤول"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerPhone}
+                onChange={(e) => setPlayerPhone(e.target.value)}
+                placeholder="رقم الجوال / ولي الأمر"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerAccessCode}
+                onChange={(e) => setPlayerAccessCode(e.target.value)}
+                placeholder="كود الدخول (يُنشأ تلقائياً إذا تُرك فارغاً)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="date"
+                value={playerSubEnd}
+                onChange={(e) => setPlayerSubEnd(e.target.value)}
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <label className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-dashed border-slate-600 hover:border-emerald-400 text-xs text-slate-300 flex items-center justify-center cursor-pointer transition">
+                <span>رفع صورة اللاعب من الجهاز</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePlayerPhotoFile}
+                  className="hidden"
+                />
+              </label>
+
+              <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-4">
+                <input
+                  type="text"
+                  value={playerAvatarUrl}
+                  onChange={(e) => setPlayerAvatarUrl(e.target.value)}
+                  placeholder="أو ضع رابط صورة مباشر (https://...)"
+                  className="flex-1 min-w-[240px] px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+                />
+                {playerAvatarUrl && (
+                  <img
+                    src={playerAvatarUrl}
+                    alt="معاينة صورة اللاعب"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-700"
+                  />
+                )}
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  حفظ اللاعب وإصدار الكود
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-amber-400" />
@@ -280,6 +535,111 @@ export default function AdminPage() {
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-400" />
+                <h2 className="text-base font-extrabold text-white">إضافة لاعب جديد وإصدار كود الدخول</h2>
+              </div>
+              {lastCreatedCode && (
+                <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+                  آخر كود دخول: <span className="font-mono tracking-wider">{lastCreatedCode}</span>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleAddPlayer} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <input
+                type="text"
+                value={playerName}
+                onChange={(e) => setPlayerName(e.target.value)}
+                placeholder="اسم اللاعب الكامل *"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="number"
+                value={playerNumber}
+                onChange={(e) => setPlayerNumber(e.target.value)}
+                placeholder="رقم القميص (مثال: 10)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerAgeGroup}
+                onChange={(e) => setPlayerAgeGroup(e.target.value)}
+                placeholder="الفئة العمرية (مثال: تحت 14 سنة)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerPosition}
+                onChange={(e) => setPlayerPosition(e.target.value)}
+                placeholder="المركز (مثال: وسط / مهاجم)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerCoachName}
+                onChange={(e) => setPlayerCoachName(e.target.value)}
+                placeholder="اسم المدرب المسؤول"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerPhone}
+                onChange={(e) => setPlayerPhone(e.target.value)}
+                placeholder="رقم الجوال / ولي الأمر"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="text"
+                value={playerAccessCode}
+                onChange={(e) => setPlayerAccessCode(e.target.value)}
+                placeholder="كود الدخول (يُنشأ تلقائياً إذا تُرك فارغاً)"
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                type="date"
+                value={playerSubEnd}
+                onChange={(e) => setPlayerSubEnd(e.target.value)}
+                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+              />
+              <label className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-dashed border-slate-600 hover:border-emerald-400 text-xs text-slate-300 flex items-center justify-center cursor-pointer transition">
+                <span>رفع صورة اللاعب من الجهاز</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePlayerPhotoFile}
+                  className="hidden"
+                />
+              </label>
+
+              <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-4">
+                <input
+                  type="text"
+                  value={playerAvatarUrl}
+                  onChange={(e) => setPlayerAvatarUrl(e.target.value)}
+                  placeholder="أو ضع رابط صورة مباشر (https://...)"
+                  className="flex-1 min-w-[240px] px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
+                />
+                {playerAvatarUrl && (
+                  <img
+                    src={playerAvatarUrl}
+                    alt="معاينة صورة اللاعب"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-700"
+                  />
+                )}
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  حفظ اللاعب وإصدار الكود
+                </button>
+              </div>
+            </form>
           </section>
 
           <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
@@ -389,6 +749,76 @@ export default function AdminPage() {
     process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
   ).trim();
 
+  const generatePlayerCode = () => {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    return `SMA-${rand}`;
+  };
+
+  const handlePlayerPhotoFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setPlayerAvatarUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddPlayer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = playerName.trim();
+    if (!cleanName) {
+      setFeedback("يرجى إدخال اسم اللاعب أولاً.");
+      return;
+    }
+
+    const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
+    const numParsed = Number(playerNumber);
+    const newPlayer: PlayerRecord = {
+      id: `player-${Date.now()}`,
+      name: cleanName,
+      number: Number.isFinite(numParsed) && numParsed > 0 ? numParsed : undefined,
+      ageGroup: playerAgeGroup.trim() || "تحت 14 سنة",
+      position: playerPosition.trim() || "وسط",
+      coachName: playerCoachName.trim() || undefined,
+      phone: playerPhone.trim() || undefined,
+      avatarUrl: playerAvatarUrl.trim() || undefined,
+      accessCode: code,
+      subscriptionStatus: "ACTIVE",
+      subscriptionEnd: playerSubEnd || "2027-06-30",
+      attendanceRate: 100,
+      commitmentScore: 100,
+      technicalRating: 7.5,
+      physicalRating: 7.5,
+      disciplineRating: 8.0,
+      overallRating: 7.7,
+      skills: {
+        passing: 75,
+        shooting: 72,
+        dribbling: 76,
+        pace: 78,
+        defense: 70,
+        tactics: 74,
+        discipline: 85,
+      },
+      badges: ["مسجل حديثاً"],
+      coachNotes: "تم تسجيل اللاعب وإصدار كود الدخول الخاص به.",
+    };
+
+    const nextPlayers = [newPlayer, ...players];
+    setPlayers(nextPlayers);
+    await savePlayers(nextPlayers);
+    setLastCreatedCode(code);
+    setPlayerName("");
+    setPlayerNumber("");
+    setPlayerPhone("");
+    setPlayerAvatarUrl("");
+    setPlayerAccessCode("");
+    setFeedback(`تم حفظ اللاعب "${cleanName}" بنجاح. كود الدخول: ${code}`);
+  };
+
   const handlePinUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     if (adminPinInput.trim() === expectedAdminPin) {
@@ -427,6 +857,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
