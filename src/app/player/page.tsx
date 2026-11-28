@@ -32,27 +32,32 @@ export default function PlayerPage() {
   );
   const seenCallupIdsRef = useRef<Set<string>>(new Set());
 
-  const playAlertTone = () => {
+  const playAlertTone = async () => {
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        await ctx.resume();
+      }
+      const now = ctx.currentTime;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(920, ctx.currentTime);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1174.66, now + 0.14);
+      gain.gain.setValueAtTime(0.25, now);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.32);
     } catch {
       // ignore audio error
     }
   };
 
   const notifyPlayerCallup = (title: string, body: string) => {
-    playAlertTone();
+    void playAlertTone();
     if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
       try {
         new Notification(title, {
@@ -380,6 +385,31 @@ export default function PlayerPage() {
                 الموعد: {latestCallup.matchDate || latestCallup.matchTime || "يحدد لاحقاً"} • الملعب:{" "}
                 {latestCallup.location || latestCallup.venue || "ملعب الأكاديمية"}
               </div>
+                            {(() => {
+                const currentStatus =
+                  (latestCallup.responses && player ? latestCallup.responses[player.id] : "") ||
+                  player?.matchCallupStatus ||
+                  "PENDING";
+                if (currentStatus === "CONFIRMED") {
+                  return (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">
+                      حالتك الحالية: مؤكد الحضور ✓
+                    </div>
+                  );
+                }
+                if (currentStatus === "APOLOGIZED") {
+                  return (
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-extrabold">
+                      حالتك الحالية: معتذر ✗
+                    </div>
+                  );
+                }
+                return (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                    حالتك الحالية: بانتظار ردك
+                  </div>
+                );
+              })()}
               <div className="flex items-center gap-2 pt-1">
                 <button
                   type="button"
@@ -468,6 +498,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 
