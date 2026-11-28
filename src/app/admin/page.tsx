@@ -62,6 +62,7 @@ export default function AdminPage() {
   const [feedback, setFeedback] = useState("");
   const [mediaType, setMediaType] = useState<"image" | "video">("image");
   const [memberSearch, setMemberSearch] = useState("");
+  const [subFilter, setSubFilter] = useState<"ALL" | "ACTIVE" | "EXPIRING" | "EXPIRED">("ALL");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [newAdminPin, setNewAdminPin] = useState("");
@@ -312,9 +313,59 @@ export default function AdminPage() {
     setFeedback("تم حذف الصورة من معرض العرض.");
   };
 
+    const handleExportSubscriptionsCsv = () => {
+    const headers = [
+      "اسم اللاعب",
+      "الفئة العمرية",
+      "المركز",
+      "كود الدخول",
+      "حالة الاشتراك",
+      "تاريخ الانتهاء",
+      "الاشتراك الشهري (ريال)",
+    ];
+    const rows = players.map((p) => {
+      const statusLabel =
+        p.subscriptionStatus === "ACTIVE"
+          ? "ساري"
+          : p.subscriptionStatus === "EXPIRING"
+          ? "قارب على الانتهاء"
+          : "منتهي";
+      return [
+        p.name || "",
+        p.ageGroup || "",
+        p.position || "",
+        p.accessCode || "",
+        statusLabel,
+        p.subscriptionEnd || "",
+        "100",
+      ];
+    });
+
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    };
+
+    const csvContent = [headers, ...rows]
+      .map((r) => r.map(escapeCsv).join(","))
+      .join("\r\n");
+
+    const blob = new Blob(["\uFEFF" + csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sma-subscriptions-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleCycleSubscription = (playerId: string) => {
     const order: PlayerRecord["subscriptionStatus"][] = ["ACTIVE", "EXPIRING", "EXPIRED"];
-    const updated = players.filter((p) => !memberSearch.trim() || [p.name, p.accessCode, p.position, p.ageGroup].filter(Boolean).join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase())).map((p) => {
+    const updated = players.map((p) => {
       if (p.id !== playerId) return p;
       const next = order[(order.indexOf(p.subscriptionStatus) + 1) % order.length];
       return { ...p, subscriptionStatus: next };
@@ -797,7 +848,62 @@ export default function AdminPage() {
               متابعة اشتراكات اللاعبين (اضغط على الحالة لتبديلها)
             </h2>
 
-            <div className="overflow-x-auto">
+                          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
+                  <button
+                    type="button"
+                    onClick={() => setSubFilter("ALL")}
+                    className={`px-3 py-1.5 rounded-xl border transition ${
+                      subFilter === "ALL"
+                        ? "bg-slate-200 text-slate-950 border-slate-200"
+                        : "bg-slate-900 text-slate-300 border-slate-700 hover:text-white"
+                    }`}
+                  >
+                    الكل ({players.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilter("ACTIVE")}
+                    className={`px-3 py-1.5 rounded-xl border transition ${
+                      subFilter === "ACTIVE"
+                        ? "bg-emerald-400 text-slate-950 border-emerald-400"
+                        : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                    }`}
+                  >
+                    ساري ({players.filter((p) => p.subscriptionStatus === "ACTIVE").length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilter("EXPIRING")}
+                    className={`px-3 py-1.5 rounded-xl border transition ${
+                      subFilter === "EXPIRING"
+                        ? "bg-amber-400 text-slate-950 border-amber-400"
+                        : "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                    }`}
+                  >
+                    قارب على الانتهاء ({players.filter((p) => p.subscriptionStatus === "EXPIRING").length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubFilter("EXPIRED")}
+                    className={`px-3 py-1.5 rounded-xl border transition ${
+                      subFilter === "EXPIRED"
+                        ? "bg-rose-400 text-slate-950 border-rose-400"
+                        : "bg-rose-500/10 text-rose-300 border-rose-500/30"
+                    }`}
+                  >
+                    منتهي ({players.filter((p) => p.subscriptionStatus === "EXPIRED").length})
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportSubscriptionsCsv}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-xs font-extrabold transition"
+                >
+                  تصدير اشتراكات CSV
+                </button>
+              </div>
+              <div className="overflow-x-auto">
               <table className="w-full text-right text-sm">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400 text-xs">
@@ -952,6 +1058,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
