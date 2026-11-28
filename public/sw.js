@@ -1,9 +1,15 @@
-﻿const CACHE_NAME = "sma-academy-v1";
-const STATIC_ASSETS = ["/", "/admin", "/coach", "/player", "/manifest.json"];
+﻿const CACHE_NAME = "sma-academy-v2";
+const STATIC_ASSETS = [
+  "/",
+  "/player",
+  "/coach",
+  "/admin",
+  "/manifest.json"
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => undefined)
   );
   self.skipWaiting();
 });
@@ -11,90 +17,92 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  const { request } = event;
+  if (request.method !== "GET") return;
 
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // طلبات API تبقى Network-first لتجنب البيانات القديمة
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(
+      fetch(request).catch(
+        () =>
+          new Response(JSON.stringify({ ok: false, offline: true }), {
+            status: 503,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          })
+      )
+    );
+    return;
+  }
+
+  // الصفحات والملفات الثابتة: Stale-While-Revalidate مع fallback إلى /player عند عدم الاتصال
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
-});
+    caches.match(request).then((cached) => {
+      const networkFetch = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => undefined);
+          }
+          return response;
+        })
+        .catch(() => cached || caches.match("/player"));
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
-      if (clients.length > 0) {
-        return clients[0].focus();
-      }
-      return self.clients.openWindow("/player");
+      return cached || networkFetch;
     })
   );
 });
 
-
 self.addEventListener("push", (event) => {
-  let payload = {
-    title: "أكاديمية SMA",
-    body: "لديك إشعار جديد من الأكاديمية.",
-    url: "/player",
-  };
+  if (!event.data) return;
+  let payload = { title: "أكاديمية SMA", body: "لديك إشعار جديد", url: "/player" };
   try {
-    if (event.data) {
-      const parsed = event.data.json();
-      payload = {
-        title: parsed.title || payload.title,
-        body: parsed.body || payload.body,
-        url: parsed.url || payload.url,
-      };
-    }
+    const parsed = event.data.json();
+    payload = {
+      title: parsed.title || payload.title,
+      body: parsed.body || payload.body,
+      url: parsed.url || payload.url,
+    };
   } catch {
-    // fallback text payload
-    try {
-      const txt = event.data ? event.data.text() : "";
-      if (txt) payload.body = txt;
-    } catch {
-      // ignore
-    }
+    payload.body = event.data.text() || payload.body;
   }
 
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      icon: "/logo.png",
-      badge: "/logo.png",
-      tag: "sma-academy-push",
-      data: { url: payload.url || "/player" },
+      dir: "rtl",
+      lang: "ar",
+      data: { url: payload.url },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || "/player";
+  const targetUrl = event.notification?.data?.url || "/player";
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
         if ("focus" in client) {
           client.navigate(targetUrl);
           return client.focus();
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
       }
       return undefined;
     })
