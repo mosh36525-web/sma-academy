@@ -24,6 +24,7 @@ import {
   CoachRecord,
   loadCoaches,
   saveCoach,
+  deletePlayer,
   deleteCoach,
   setSavedAdminEmail,
 } from "@/lib/academyStore";
@@ -599,6 +600,62 @@ export default function AdminPage() {
             )}
           </section>
 
+                    <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-base font-extrabold text-white">اللاعبون المسجلون وأكواد الدخول</h2>
+              <span className="text-xs text-slate-400">الإجمالي: {players.length}</span>
+            </div>
+
+            {players.length === 0 ? (
+              <p className="text-xs text-slate-400">لا يوجد لاعبون مسجلون بعد.</p>
+            ) : (
+              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {players.map((p) => (
+                  <div key={p.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-sm font-bold text-white truncate">{p.name}</p>
+                      <p className="text-xs text-slate-400">
+                        {p.ageGroup} • {p.position}{p.number ? ` • #${p.number}` : ""}
+                      </p>
+                      <p className="text-xs font-mono text-emerald-400 pt-0.5">
+                        الكود: {p.accessCode || "—"}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5 shrink-0">
+                      {p.accessCode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof navigator !== "undefined" && navigator.clipboard) {
+                              navigator.clipboard.writeText(p.accessCode || "");
+                              setNotice(`تم نسخ كود اللاعب ${p.name}: ${p.accessCode} ✓`);
+                              setTimeout(() => setNotice(""), 2500);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 text-xs font-bold"
+                        >
+                          نسخ
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deletePlayer(p.id);
+                          setPlayers((prev) => prev.filter((item) => item.id !== p.id));
+                          setNotice(`تم حذف اللاعب ${p.name} ✓`);
+                          setTimeout(() => setNotice(""), 2500);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-xs font-bold"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-emerald-400" />
@@ -761,6 +818,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
