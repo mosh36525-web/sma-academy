@@ -1,6 +1,7 @@
 ﻿"use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { loadPlayers, loadCoaches } from "@/lib/academyStore";
 import {
   MapPin,
   Bell,
@@ -13,6 +14,25 @@ import {
 import { HERO_IMAGE, SHOWCASE_GALLERY } from "@/config/media";
 
 export default function HomePage() {
+  const [livePlayersCount, setLivePlayersCount] = useState<number>(0);
+  const [liveCoachesCount, setLiveCoachesCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [pList, cList] = await Promise.all([loadPlayers(), loadCoaches()]);
+        if (!active) return;
+        setLivePlayersCount(Array.isArray(pList) ? pList.length : 0);
+        setLiveCoachesCount(Array.isArray(cList) ? cList.length : 0);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [trialSubmitted, setTrialSubmitted] = useState(false);
   const [formData, setFormData] = useState({
     playerName: "",
@@ -126,11 +146,11 @@ export default function HomePage() {
             <p className="text-xs md:text-sm text-slate-400 mt-1">تأسيس الأكاديمية</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl md:text-3xl font-black text-emerald-400">+300</p>
+            <p className="text-2xl md:text-3xl font-black text-emerald-400">{livePlayersCount}</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">لاعب وموهبة</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl md:text-3xl font-black text-white">+20</p>
+            <p className="text-2xl md:text-3xl font-black text-white">{liveCoachesCount}</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">مدرب ومشرف معتمد</p>
           </div>
           <div className="text-center">
@@ -318,5 +338,6 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
