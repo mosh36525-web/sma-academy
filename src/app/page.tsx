@@ -103,7 +103,16 @@ export default function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <a
+                        {!installedApp && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold transition"
+              >
+                تثبيت التطبيق
+              </button>
+            )}
+<a
               href="/player"
               className="px-3 py-2 text-xs md:text-sm rounded-lg border border-slate-700 hover:border-amber-400 transition"
             >
@@ -367,6 +376,7 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
 
