@@ -27,7 +27,10 @@ import { SUPER_ADMIN_EMAIL, isSuperAdmin } from "@/config/admins";
 import { ShowcaseItem } from "@/config/media";
 
 export default function AdminPage() {
-  const [activeEmail, setActiveEmail] = useState<string>(SUPER_ADMIN_EMAIL);
+  const [activeEmail, setActiveEmail] = useState<string>("");
+  const [adminPinInput, setAdminPinInput] = useState<string>("");
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [pinError, setPinError] = useState<string>("");
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [gallery, setGallery] = useState<ShowcaseItem[]>([]);
@@ -54,7 +57,23 @@ export default function AdminPage() {
       setGallery(loadedGallery as unknown as ShowcaseItem[]);
       setPlayers(loadedPlayers);
     })();
-    return () => {
+    const expectedAdminPin = (
+    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
+  ).trim();
+
+  const handlePinUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPinInput.trim() === expectedAdminPin) {
+      setAdminUnlocked(true);
+      setActiveEmail(SUPER_ADMIN_EMAIL);
+      setPinError("");
+    } else {
+      setAdminUnlocked(false);
+      setPinError("الرمز السري غير صحيح.");
+    }
+  };
+
+  return () => {
       active = false;
     };
   }, []);
@@ -132,6 +151,22 @@ export default function AdminPage() {
     savePlayers(updated);
   };
 
+  const expectedAdminPin = (
+    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
+  ).trim();
+
+  const handlePinUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPinInput.trim() === expectedAdminPin) {
+      setAdminUnlocked(true);
+      setActiveEmail(SUPER_ADMIN_EMAIL);
+      setPinError("");
+    } else {
+      setAdminUnlocked(false);
+      setPinError("الرمز السري غير صحيح.");
+    }
+  };
+
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-8">
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
@@ -188,9 +223,9 @@ export default function AdminPage() {
       {!isAuthorized ? (
         <div className="max-w-xl mx-auto bg-[#111827] border border-red-900/60 rounded-2xl p-8 text-center space-y-3">
           <Lock className="w-10 h-10 text-red-400 mx-auto" />
-          <h2 className="text-lg font-extrabold text-white">هذا البريد غير مسجل كأدمن</h2>
+          <h2 className="text-lg font-extrabold text-white">لوحة الإدارة محمية</h2>
           <p className="text-sm text-slate-400">
-            استخدم بريد الأدمن الأساسي ({SUPER_ADMIN_EMAIL}) أو بريد تمت إضافته من لوحة الإدارة.
+            {pinError || "أدخل الرمز السري للإدارة في الأعلى لفتح لوحة التحكم."}
           </p>
         </div>
       ) : (
@@ -351,7 +386,23 @@ export default function AdminPage() {
                         ? "قارب على الانتهاء"
                         : "منتهي";
 
-                    return (
+                    const expectedAdminPin = (
+    process.env.NEXT_PUBLIC_ADMIN_PIN || "SMA-ADMIN-2026"
+  ).trim();
+
+  const handlePinUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPinInput.trim() === expectedAdminPin) {
+      setAdminUnlocked(true);
+      setActiveEmail(SUPER_ADMIN_EMAIL);
+      setPinError("");
+    } else {
+      setAdminUnlocked(false);
+      setPinError("الرمز السري غير صحيح.");
+    }
+  };
+
+  return (
                       <tr key={p.id}>
                         <td className="py-3 px-3 font-bold text-white">{p.name}</td>
                         <td className="py-3 px-3 text-slate-300">{p.ageGroup}</td>
@@ -377,5 +428,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
+
 
 
