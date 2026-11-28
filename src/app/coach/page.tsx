@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ClipboardCheck,
   Star,
@@ -190,6 +190,48 @@ export default function CoachPage() {
     }
   };
 
+    const [sentCallups, setSentCallups] = useState<MatchCallup[]>([]);
+  const prevResponsesRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!coachUnlocked) return;
+    let mounted = true;
+    const pollCallups = async () => {
+      try {
+        const list = await loadCallups();
+        if (!mounted) return;
+        setSentCallups(list);
+
+        const nextMap: Record<string, string> = {};
+        for (const c of list) {
+          const resps = c.responses || {};
+          for (const [pid, status] of Object.entries(resps)) {
+            const key = `${c.id}:${pid}`;
+            nextMap[key] = String(status);
+            const prevStatus = prevResponsesRef.current[key];
+            if (prevStatus && prevStatus !== String(status)) {
+              const pObj = players.find((pl) => pl.id === pid);
+              const pName = pObj?.name || "لاعب";
+              const label = status === "CONFIRMED" ? "أكد الحضور ✓" : "اعتذر عن الحضور ✗";
+              const msg = `رد اللاعب ${pName}: ${label} (${c.matchTitle || c.opponent || "مباراة"})`;
+              setNotice(msg);
+              triggerStrongCallupAlert("تحديث رد لاعب على الاستدعاء", msg);
+            }
+          }
+        }
+        prevResponsesRef.current = nextMap;
+      } catch {
+        // ignore
+      }
+    };
+    pollCallups();
+    const id = setInterval(pollCallups, 10000);
+    return () => {
+      mounted = false;
+      clearInterval(id);
+    };
+  }, [coachUnlocked, players]);
+
   const handleCreateCallup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!opponent.trim() || selectedSquad.length === 0) {
@@ -270,6 +312,47 @@ export default function CoachPage() {
               دخول بوابة المدرب
             </button>
           </form>
+        <div className="lg:col-span-3 bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+          {sentCallups.length === 0 ? (
+            <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4">
+              {sentCallups.slice(0, 6).map((c) => {
+                const pids = c.selectedPlayerIds ?? c.playerIds ?? [];
+                const resps = c.responses || {};
+                return (
+                  <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
+                      <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
+                    </div>
+                    <p className="text-xs text-slate-400">{c.location || c.venue || "ملعب الأكاديمية"}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {pids.map((pid) => {
+                        const pl = players.find((item) => item.id === pid);
+                        const st = resps[pid] || "PENDING";
+                        const badgeClass =
+                          st === "CONFIRMED"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+                            : st === "APOLOGIZED"
+                            ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                            : "bg-slate-800 text-slate-300 border-slate-700";
+                        const statusText =
+                          st === "CONFIRMED" ? "سيحضر ✓" : st === "APOLOGIZED" ? "معتذر ✗" : "بانتظار الرد";
+                        return (
+                          <span key={pid} className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${badgeClass}`}>
+                            {pl?.name || pid}: {statusText}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
         </div>
       </div>
     );
@@ -448,8 +531,54 @@ export default function CoachPage() {
             </button>
           </form>
         </div>
+        <div className="lg:col-span-3 bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+          {sentCallups.length === 0 ? (
+            <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-4">
+              {sentCallups.slice(0, 6).map((c) => {
+                const pids = c.selectedPlayerIds ?? c.playerIds ?? [];
+                const resps = c.responses || {};
+                return (
+                  <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
+                      <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
+                    </div>
+                    <p className="text-xs text-slate-400">{c.location || c.venue || "ملعب الأكاديمية"}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {pids.map((pid) => {
+                        const pl = players.find((item) => item.id === pid);
+                        const st = resps[pid] || "PENDING";
+                        const badgeClass =
+                          st === "CONFIRMED"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
+                            : st === "APOLOGIZED"
+                            ? "bg-rose-500/15 text-rose-300 border-rose-500/40"
+                            : "bg-slate-800 text-slate-300 border-slate-700";
+                        const statusText =
+                          st === "CONFIRMED" ? "سيحضر ✓" : st === "APOLOGIZED" ? "معتذر ✗" : "بانتظار الرد";
+                        return (
+                          <span key={pid} className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${badgeClass}`}>
+                            {pl?.name || pid}: {statusText}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+
+
+
+
+
 

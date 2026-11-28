@@ -53,10 +53,10 @@ export interface MatchCallup {
   venue?: string;
   notes?: string;
   message?: string;
+  responses?: Record<string, "CONFIRMED" | "APOLOGIZED" | "PENDING" | string>;
   playerIds: string[];
   selectedPlayerIds?: string[];
   sentAt?: string;
-  responses: Record<string, "CONFIRMED" | "APOLOGIZED" | "PENDING">;
 }
 
 export interface AdminUser {
@@ -592,4 +592,7 @@ export async function deleteCoach(id: string): Promise<void> {
     // ignore
   }
 }
+
+
+
 

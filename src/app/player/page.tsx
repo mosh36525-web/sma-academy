@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Award,
   Bell,
@@ -12,6 +12,7 @@ import {
   MatchCallup,
   PlayerRecord,
   loadCallups,
+  saveCallup,
   loadPlayers,
   savePlayers,
 } from "@/lib/academyStore";
@@ -26,6 +27,54 @@ export default function PlayerPage() {
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string>("");
+  const [notifPermission, setNotifPermission] = useState<string>(
+    typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"
+  );
+  const seenCallupIdsRef = useRef<Set<string>>(new Set());
+
+  const playAlertTone = () => {
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(920, ctx.currentTime);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.3);
+    } catch {
+      // ignore audio error
+    }
+  };
+
+  const notifyPlayerCallup = (title: string, body: string) => {
+    playAlertTone();
+    if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
+      try {
+        new Notification(title, {
+          body,
+          icon: "/icon.svg",
+          badge: "/icon.svg",
+          tag: "sma-player-callup",
+        });
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  const handleEnableNotifications = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === "granted") {
+      notifyPlayerCallup("تم تفعيل إشعارات أكاديمية SMA", "ستصلك تنبيهات فورية عند إرسال أي استدعاء جديد.");
+    }
+  };
   const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
 
   useEffect(() => {
@@ -91,6 +140,36 @@ export default function PlayerPage() {
   };
 
   const player = players.find((p) => p.id === selectedId);
+    useEffect(() => {
+    if (!player) return;
+    const checkLatest = async () => {
+      try {
+        const fresh = await loadCallups();
+        setCallups(fresh);
+        const myCallups = fresh.filter((c) =>
+          (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id)
+        );
+        for (const c of myCallups) {
+          if (!seenCallupIdsRef.current.has(c.id)) {
+            const isFirstLoad = seenCallupIdsRef.current.size === 0;
+            seenCallupIdsRef.current.add(c.id);
+            if (!isFirstLoad) {
+              const title = `استدعاء جديد: ${c.matchTitle || c.opponent || "مباراة"}`;
+              const body = `الموعد: ${c.matchDate || c.matchTime || ""} • الملعب: ${c.location || c.venue || "ملعب الأكاديمية"}`;
+              notifyPlayerCallup(title, body);
+              showToast(`وصل استدعاء جديد: ${c.matchTitle || c.opponent || "مباراة"}`);
+            }
+          }
+        }
+      } catch {
+        // ignore poll error
+      }
+    };
+    checkLatest();
+    const timer = setInterval(checkLatest, 10000);
+    return () => clearInterval(timer);
+  }, [player?.id]);
+
   const latestCallup = callups.find((c) =>
     player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
   );
@@ -389,5 +468,10 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+
+
+
+
 
 
