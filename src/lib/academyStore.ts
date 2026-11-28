@@ -1,36 +1,68 @@
 ﻿"use client";
 
-export interface Player {
+export type SubscriptionStatus = "ACTIVE" | "EXPIRED" | "PENDING" | "EXPIRING";
+
+export interface PlayerSkills {
+  passing: number;
+  shooting: number;
+  dribbling: number;
+  pace: number;
+  defense: number;
+  tactics?: number;
+  discipline?: number;
+}
+
+export interface PlayerRecord {
   id: string;
   name: string;
+  number?: number;
   ageGroup: string;
   position: string;
   phone?: string;
-  subscriptionStatus: "ACTIVE" | "EXPIRED" | "PENDING";
+  subscriptionStatus: SubscriptionStatus;
   subscriptionUntil?: string;
+  subscriptionEnd?: string;
   attendanceRate: number;
+  commitmentScore?: number;
   technicalRating: number;
   physicalRating: number;
   disciplineRating: number;
+  overallRating?: number;
+  trainingRatings?: number[];
+  matchRatings?: number[];
+  skills?: PlayerSkills;
+  badges?: string[];
+  matchCallupStatus?: "CONFIRMED" | "APOLOGIZED" | "PENDING" | string;
   coachNotes?: string;
   updatedAt?: string;
 }
 
+export type Player = PlayerRecord;
+
 export interface MatchCallup {
   id: string;
   matchTitle: string;
+  opponent?: string;
   matchDate: string;
+  matchTime?: string;
+  gatheringTime?: string;
   location: string;
+  venue?: string;
   notes?: string;
+  message?: string;
   playerIds: string[];
+  selectedPlayerIds?: string[];
+  sentAt?: string;
   responses: Record<string, "CONFIRMED" | "APOLOGIZED" | "PENDING">;
 }
 
-export interface AdminEntry {
+export interface AdminUser {
   email: string;
   role: "SUPER_ADMIN" | "ADMIN";
   addedAt: string;
 }
+
+export type AdminEntry = AdminUser;
 
 export interface GalleryItem {
   id: string;
@@ -41,12 +73,13 @@ export interface GalleryItem {
 }
 
 export interface TrialRequest {
-  id?: number;
+  id?: number | string;
   playerName: string;
   ageInfo: string;
   phone: string;
   notes?: string;
   status?: string;
+  createdAt?: string;
 }
 
 const KEYS = {
@@ -55,6 +88,7 @@ const KEYS = {
   admins: "sma_admins_v1",
   gallery: "sma_gallery_v1",
   trials: "sma_trials_v1",
+  savedAdminEmail: "sma_saved_admin_email_v1",
 };
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -73,45 +107,113 @@ function writeLocal<T>(key: string, value: T): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore storage quota errors
+    // ignore storage errors
   }
 }
 
-function mapDbPlayer(row: any): Player {
+export function getSavedAdminEmail(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(KEYS.savedAdminEmail) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setSavedAdminEmail(email: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (email) {
+      window.localStorage.setItem(KEYS.savedAdminEmail, email.trim().toLowerCase());
+    } else {
+      window.localStorage.removeItem(KEYS.savedAdminEmail);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function mapDbPlayer(row: any): PlayerRecord {
+  const sub = row.subscription_status ?? row.subscriptionStatus;
+  const subscriptionStatus: SubscriptionStatus =
+    sub === "EXPIRED"
+      ? "EXPIRED"
+      : sub === "PENDING"
+      ? "PENDING"
+      : sub === "EXPIRING"
+      ? "EXPIRING"
+      : "ACTIVE";
+
+  const tech = Number(row.technical_rating ?? row.technicalRating ?? 8.0);
+  const phys = Number(row.physical_rating ?? row.physicalRating ?? 8.0);
+  const disc = Number(row.discipline_rating ?? row.disciplineRating ?? 8.5);
+  const overall = Number(
+    row.overallRating ?? row.overall_rating ?? Number(((tech + phys + disc) / 3).toFixed(1))
+  );
+  const attendance = Number(row.attendance_rate ?? row.attendanceRate ?? 100);
+  const subUntil = String(
+    row.subscription_until ?? row.subscriptionUntil ?? row.subscriptionEnd ?? ""
+  );
+
   return {
     id: String(row.id),
     name: String(row.name),
+    number: Number(row.number ?? 10),
     ageGroup: String(row.age_group ?? row.ageGroup ?? "تحت 15"),
     position: String(row.position ?? "وسط"),
     phone: String(row.phone ?? ""),
-    subscriptionStatus:
-      row.subscription_status === "EXPIRED" || row.subscriptionStatus === "EXPIRED"
-        ? "EXPIRED"
-        : row.subscription_status === "PENDING" || row.subscriptionStatus === "PENDING"
-        ? "PENDING"
-        : "ACTIVE",
-    subscriptionUntil: String(row.subscription_until ?? row.subscriptionUntil ?? ""),
-    attendanceRate: Number(row.attendance_rate ?? row.attendanceRate ?? 100),
-    technicalRating: Number(row.technical_rating ?? row.technicalRating ?? 8.0),
-    physicalRating: Number(row.physical_rating ?? row.physicalRating ?? 8.0),
-    disciplineRating: Number(row.discipline_rating ?? row.disciplineRating ?? 8.5),
+    subscriptionStatus,
+    subscriptionUntil: subUntil,
+    subscriptionEnd: subUntil,
+    attendanceRate: attendance,
+    commitmentScore: Number(row.commitmentScore ?? attendance),
+    technicalRating: tech,
+    physicalRating: phys,
+    disciplineRating: disc,
+    overallRating: overall,
+    trainingRatings: Array.isArray(row.trainingRatings) ? row.trainingRatings : [tech],
+    matchRatings: Array.isArray(row.matchRatings) ? row.matchRatings : [overall],
+    skills: row.skills ?? {
+      passing: Math.min(99, Math.round(tech * 10)),
+      shooting: Math.min(99, Math.round(tech * 9.6)),
+      dribbling: Math.min(99, Math.round(tech * 9.8)),
+      pace: Math.min(99, Math.round(phys * 10)),
+      defense: Math.min(99, Math.round(disc * 9.5)),
+      tactics: Math.min(99, Math.round(((tech + disc) / 2) * 9.6)),
+      discipline: Math.min(99, Math.round(disc * 10)),
+    },
+    badges: Array.isArray(row.badges) ? row.badges : ["منضبط"],
+    matchCallupStatus: String(row.matchCallupStatus ?? "PENDING"),
     coachNotes: String(row.coach_notes ?? row.coachNotes ?? ""),
     updatedAt: String(row.updated_at ?? row.updatedAt ?? ""),
   };
 }
 
 function mapDbCallup(row: any): MatchCallup {
+  const pids = Array.isArray(row.player_ids)
+    ? row.player_ids
+    : Array.isArray(row.playerIds)
+    ? row.playerIds
+    : Array.isArray(row.selectedPlayerIds)
+    ? row.selectedPlayerIds
+    : [];
+
+  const title = String(row.match_title ?? row.matchTitle ?? row.opponent ?? "");
+  const msg = String(row.notes ?? row.message ?? "");
+
   return {
     id: String(row.id),
-    matchTitle: String(row.match_title ?? row.matchTitle ?? ""),
+    matchTitle: title,
+    opponent: String(row.opponent ?? title),
     matchDate: String(row.match_date ?? row.matchDate ?? ""),
-    location: String(row.location ?? "ملعب الأكاديمية - حي الروابي"),
-    notes: String(row.notes ?? ""),
-    playerIds: Array.isArray(row.player_ids)
-      ? row.player_ids
-      : Array.isArray(row.playerIds)
-      ? row.playerIds
-      : [],
+    matchTime: String(row.matchTime ?? "18:00"),
+    gatheringTime: String(row.gatheringTime ?? "17:00"),
+    location: String(row.location ?? row.venue ?? "ملعب الأكاديمية - حي الروابي"),
+    venue: String(row.venue ?? row.location ?? "ملعب الأكاديمية - حي الروابي"),
+    notes: msg,
+    message: msg,
+    playerIds: pids,
+    selectedPlayerIds: pids,
     responses:
       typeof row.responses === "object" && row.responses !== null ? row.responses : {},
   };
@@ -127,8 +229,21 @@ function mapDbGallery(row: any): GalleryItem {
   };
 }
 
-export async function fetchPlayers(): Promise<Player[]> {
-  const local = readLocal<Player[]>(KEYS.players, []);
+function mapDbTrial(row: any): TrialRequest {
+  return {
+    id: row.id ?? Date.now(),
+    playerName: String(row.player_name ?? row.playerName ?? ""),
+    ageInfo: String(row.age_info ?? row.ageInfo ?? ""),
+    phone: String(row.phone ?? ""),
+    notes: String(row.notes ?? ""),
+    status: String(row.status ?? "PENDING"),
+    createdAt: String(row.created_at ?? row.createdAt ?? ""),
+  };
+}
+
+// --- Players ---
+export async function fetchPlayers(): Promise<PlayerRecord[]> {
+  const local = readLocal<PlayerRecord[]>(KEYS.players, []);
   try {
     const res = await fetch("/api/players", { cache: "no-store" });
     const data = await res.json();
@@ -138,21 +253,24 @@ export async function fetchPlayers(): Promise<Player[]> {
       return mapped;
     }
   } catch {
-    // fallback to local
+    // fallback
   }
   return local;
 }
 
-export async function savePlayer(player: Player): Promise<Player> {
-  const current = readLocal<Player[]>(KEYS.players, []);
-  const nextLocal = [player, ...current.filter((p) => p.id !== player.id)];
+export const loadPlayers = fetchPlayers;
+
+export async function savePlayer(player: PlayerRecord): Promise<PlayerRecord> {
+  const normalized = mapDbPlayer(player);
+  const current = readLocal<PlayerRecord[]>(KEYS.players, []);
+  const nextLocal = [normalized, ...current.filter((p) => p.id !== normalized.id)];
   writeLocal(KEYS.players, nextLocal);
 
   try {
     const res = await fetch("/api/players", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(player),
+      body: JSON.stringify(normalized),
     });
     const data = await res.json();
     if (res.ok && data.ok && data.player) {
@@ -162,13 +280,21 @@ export async function savePlayer(player: Player): Promise<Player> {
       return saved;
     }
   } catch {
-    // keep local
+    // fallback
   }
-  return player;
+  return normalized;
+}
+
+export async function savePlayers(players: PlayerRecord[]): Promise<void> {
+  const normalizedList = players.map(mapDbPlayer);
+  writeLocal(KEYS.players, normalizedList);
+  for (const p of normalizedList) {
+    await savePlayer(p);
+  }
 }
 
 export async function deletePlayer(id: string): Promise<void> {
-  const current = readLocal<Player[]>(KEYS.players, []);
+  const current = readLocal<PlayerRecord[]>(KEYS.players, []);
   writeLocal(
     KEYS.players,
     current.filter((p) => p.id !== id)
@@ -180,6 +306,7 @@ export async function deletePlayer(id: string): Promise<void> {
   }
 }
 
+// --- Callups ---
 export async function fetchCallups(): Promise<MatchCallup[]> {
   const local = readLocal<MatchCallup[]>(KEYS.callups, []);
   try {
@@ -196,16 +323,19 @@ export async function fetchCallups(): Promise<MatchCallup[]> {
   return local;
 }
 
+export const loadCallups = fetchCallups;
+
 export async function saveCallup(callup: MatchCallup): Promise<MatchCallup> {
+  const normalized = mapDbCallup(callup);
   const current = readLocal<MatchCallup[]>(KEYS.callups, []);
-  const nextLocal = [callup, ...current.filter((c) => c.id !== callup.id)];
+  const nextLocal = [normalized, ...current.filter((c) => c.id !== normalized.id)];
   writeLocal(KEYS.callups, nextLocal);
 
   try {
     const res = await fetch("/api/callups", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(callup),
+      body: JSON.stringify(normalized),
     });
     const data = await res.json();
     if (res.ok && data.ok && data.callup) {
@@ -215,18 +345,27 @@ export async function saveCallup(callup: MatchCallup): Promise<MatchCallup> {
       return saved;
     }
   } catch {
-    // keep local
+    // fallback
   }
-  return callup;
+  return normalized;
 }
 
-export async function fetchAdmins(): Promise<AdminEntry[]> {
-  const local = readLocal<AdminEntry[]>(KEYS.admins, []);
+export async function saveCallups(callups: MatchCallup[]): Promise<void> {
+  const normalizedList = callups.map(mapDbCallup);
+  writeLocal(KEYS.callups, normalizedList);
+  for (const c of normalizedList) {
+    await saveCallup(c);
+  }
+}
+
+// --- Admins ---
+export async function fetchAdmins(): Promise<AdminUser[]> {
+  const local = readLocal<AdminUser[]>(KEYS.admins, []);
   try {
     const res = await fetch("/api/admins", { cache: "no-store" });
     const data = await res.json();
     if (res.ok && data.ok && Array.isArray(data.admins)) {
-      const mapped: AdminEntry[] = data.admins.map((a: any) => ({
+      const mapped: AdminUser[] = data.admins.map((a: any) => ({
         email: String(a.email),
         role: a.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "ADMIN",
         addedAt: String(a.added_at ?? a.addedAt ?? ""),
@@ -240,8 +379,10 @@ export async function fetchAdmins(): Promise<AdminEntry[]> {
   return local;
 }
 
-export async function saveAdmin(admin: AdminEntry): Promise<void> {
-  const current = readLocal<AdminEntry[]>(KEYS.admins, []);
+export const loadAdmins = fetchAdmins;
+
+export async function saveAdmin(admin: AdminUser): Promise<void> {
+  const current = readLocal<AdminUser[]>(KEYS.admins, []);
   const next = [...current.filter((a) => a.email.toLowerCase() !== admin.email.toLowerCase()), admin];
   writeLocal(KEYS.admins, next);
   try {
@@ -255,8 +396,15 @@ export async function saveAdmin(admin: AdminEntry): Promise<void> {
   }
 }
 
+export async function saveAdmins(admins: AdminUser[]): Promise<void> {
+  writeLocal(KEYS.admins, admins);
+  for (const a of admins) {
+    await saveAdmin(a);
+  }
+}
+
 export async function deleteAdmin(email: string): Promise<void> {
-  const current = readLocal<AdminEntry[]>(KEYS.admins, []);
+  const current = readLocal<AdminUser[]>(KEYS.admins, []);
   writeLocal(
     KEYS.admins,
     current.filter((a) => a.email.toLowerCase() !== email.toLowerCase())
@@ -268,6 +416,7 @@ export async function deleteAdmin(email: string): Promise<void> {
   }
 }
 
+// --- Gallery ---
 export async function fetchGallery(): Promise<GalleryItem[]> {
   const local = readLocal<GalleryItem[]>(KEYS.gallery, []);
   try {
@@ -284,6 +433,8 @@ export async function fetchGallery(): Promise<GalleryItem[]> {
   return local;
 }
 
+export const loadGallery = fetchGallery;
+
 export async function saveGalleryItem(item: GalleryItem): Promise<void> {
   const current = readLocal<GalleryItem[]>(KEYS.gallery, []);
   const next = [item, ...current.filter((g) => g.id !== item.id)];
@@ -296,6 +447,13 @@ export async function saveGalleryItem(item: GalleryItem): Promise<void> {
     });
   } catch {
     // ignore
+  }
+}
+
+export async function saveGallery(items: GalleryItem[]): Promise<void> {
+  writeLocal(KEYS.gallery, items);
+  for (const item of items) {
+    await saveGalleryItem(item);
   }
 }
 
@@ -312,9 +470,10 @@ export async function deleteGalleryItem(id: string): Promise<void> {
   }
 }
 
+// --- Trial Requests ---
 export async function submitTrialRequest(reqData: TrialRequest): Promise<boolean> {
   const current = readLocal<TrialRequest[]>(KEYS.trials, []);
-  writeLocal(KEYS.trials, [{ ...reqData, id: Date.now() }, ...current]);
+  writeLocal(KEYS.trials, [{ ...reqData, id: reqData.id ?? Date.now() }, ...current]);
   try {
     const res = await fetch("/api/trials", {
       method: "POST",
@@ -328,20 +487,15 @@ export async function submitTrialRequest(reqData: TrialRequest): Promise<boolean
   }
 }
 
+export const addTrialRequest = submitTrialRequest;
+
 export async function fetchTrialRequests(): Promise<TrialRequest[]> {
   const local = readLocal<TrialRequest[]>(KEYS.trials, []);
   try {
     const res = await fetch("/api/trials", { cache: "no-store" });
     const data = await res.json();
     if (res.ok && data.ok && Array.isArray(data.trials)) {
-      const mapped: TrialRequest[] = data.trials.map((t: any) => ({
-        id: t.id,
-        playerName: String(t.player_name ?? t.playerName ?? ""),
-        ageInfo: String(t.age_info ?? t.ageInfo ?? ""),
-        phone: String(t.phone ?? ""),
-        notes: String(t.notes ?? ""),
-        status: String(t.status ?? "PENDING"),
-      }));
+      const mapped = data.trials.map(mapDbTrial);
       writeLocal(KEYS.trials, mapped);
       return mapped;
     }
@@ -350,3 +504,6 @@ export async function fetchTrialRequests(): Promise<TrialRequest[]> {
   }
   return local;
 }
+
+export const loadTrialRequests = fetchTrialRequests;
+

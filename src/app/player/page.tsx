@@ -23,15 +23,25 @@ export default function PlayerPage() {
   const [callups, setCallups] = useState<MatchCallup[]>([]);
 
   useEffect(() => {
-    const loaded = loadPlayers();
-    setPlayers(loaded);
-    if (loaded[0]) setSelectedId(loaded[0].id);
-    setCallups(loadCallups());
+    let active = true;
+    (async () => {
+      const [loaded, loadedCallups] = await Promise.all([
+        loadPlayers(),
+        loadCallups(),
+      ]);
+      if (!active) return;
+      setPlayers(loaded);
+      if (loaded[0]) setSelectedId(loaded[0].id);
+      setCallups(loadedCallups);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const player = players.find((p) => p.id === selectedId) || players[0];
   const latestCallup = callups.find((c) =>
-    player ? c.selectedPlayerIds.includes(player.id) : false
+    player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
   );
 
   const handleCallupResponse = (status: "CONFIRMED" | "APOLOGIZED") => {
@@ -166,11 +176,11 @@ export default function PlayerPage() {
 
           <div className="space-y-3">
             {[
-              { label: "السرعة واللياقة", val: player.skills.pace },
-              { label: "التمرير وبناء اللعب", val: player.skills.passing },
-              { label: "التسديد والإنهاء", val: player.skills.shooting },
-              { label: "الالتزام التكتيكي", val: player.skills.tactics },
-              { label: "الانضباط والروح الرياضية", val: player.skills.discipline },
+              { label: "السرعة واللياقة", val: player.skills?.pace ?? 80 },
+              { label: "التمرير وبناء اللعب", val: player.skills?.passing ?? 80 },
+              { label: "التسديد والإنهاء", val: player.skills?.shooting ?? 80 },
+              { label: "الالتزام التكتيكي", val: player.skills?.tactics ?? 80 },
+              { label: "الانضباط والروح الرياضية", val: player.skills?.discipline ?? 85 },
             ].map((s) => (
               <div key={s.label} className="space-y-1">
                 <div className="flex justify-between text-xs font-bold">
@@ -193,7 +203,7 @@ export default function PlayerPage() {
               أوسمة وشارات الإنجاز:
             </p>
             <div className="flex flex-wrap gap-2">
-              {player.badges.map((b) => (
+              {(player.badges ?? []).map((b) => (
                 <span
                   key={b}
                   className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold"
@@ -227,3 +237,5 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+

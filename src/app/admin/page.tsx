@@ -42,9 +42,21 @@ export default function AdminPage() {
   useEffect(() => {
     const savedEmail = getSavedAdminEmail();
     setActiveEmail(savedEmail);
-    setAdmins(loadAdmins());
-    setGallery(loadGallery());
-    setPlayers(loadPlayers());
+    let active = true;
+    (async () => {
+      const [loadedAdmins, loadedGallery, loadedPlayers] = await Promise.all([
+        loadAdmins(),
+        loadGallery(),
+        loadPlayers(),
+      ]);
+      if (!active) return;
+      setAdmins(loadedAdmins);
+      setGallery(loadedGallery as unknown as ShowcaseItem[]);
+      setPlayers(loadedPlayers);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const isAuthorized = admins.some(
@@ -365,3 +377,4 @@ export default function AdminPage() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-﻿import type { Metadata } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 
@@ -7,12 +7,15 @@ const cairo = Cairo({
   weight: ["400", "600", "700", "800", "900"],
 });
 
+export const viewport: Viewport = {
+  themeColor: "#881337",
+};
+
 export const metadata: Metadata = {
   title: "أكاديمية المدينة الرياضية (S.M.A)",
   description:
     "منظومة أكاديمية المدينة الرياضية بحي الروابي بالمدينة المنورة — تأسست عام 1434هـ",
   manifest: "/manifest.json",
-  themeColor: "#881337",
 };
 
 export default function RootLayout({

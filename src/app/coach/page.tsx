@@ -36,18 +36,27 @@ export default function CoachPage() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    const loaded = loadPlayers();
-    setPlayers(loaded);
-    setCallups(loadCallups());
-    const initScores: Record<string, number> = {};
-    const initAtt: Record<string, boolean> = {};
-    loaded.forEach((p) => {
-      initScores[p.id] = 8;
-      initAtt[p.id] = true;
-    });
-    setScores(initScores);
-    setAttendance(initAtt);
-    setSelectedSquad(loaded.map((p) => p.id));
+    let active = true;
+    (async () => {
+      const [loaded, loadedCallups] = await Promise.all([
+        loadPlayers(),
+        loadCallups(),
+      ]);
+      if (!active) return;
+      setPlayers(loaded);
+      setCallups(loadedCallups);
+      const initScores: Record<string, number> = {};
+      const initAtt: Record<string, boolean> = {};
+      loaded.forEach((p) => {
+        initScores[p.id] = 8;
+        initAtt[p.id] = true;
+      });
+      setScores(initScores);
+      setAttendance(initAtt);
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSaveSession = () => {
@@ -60,14 +69,14 @@ export default function CoachPage() {
 
       const nextTraining =
         mode === "TRAINING" && isPresent
-          ? [...p.trainingRatings, ratingVal]
-          : p.trainingRatings;
+          ? [...(p.trainingRatings ?? []), ratingVal]
+          : (p.trainingRatings ?? []);
       const nextMatch =
         mode === "MATCH" && isPresent
-          ? [...p.matchRatings, ratingVal]
-          : p.matchRatings;
+          ? [...(p.matchRatings ?? []), ratingVal]
+          : (p.matchRatings ?? []);
 
-      const allVals = [...nextTraining, ...nextMatch];
+      const allVals = [...(nextTraining ?? []), ...(nextMatch ?? [])];
       const avg =
         allVals.length > 0
           ? Number((allVals.reduce((a, b) => a + b, 0) / allVals.length).toFixed(1))
@@ -110,6 +119,11 @@ export default function CoachPage() {
       message: callupMessage.trim(),
       selectedPlayerIds: selectedSquad,
       sentAt: new Date().toLocaleString("ar-SA"),
+      matchTitle: opponent.trim(),
+      matchDate: matchTime.trim() || new Date().toISOString().slice(0, 10),
+      location: venue.trim() || "ملعب الأكاديمية - حي الروابي",
+      playerIds: [...selectedSquad],
+      responses: {},
     };
 
     const updatedCallups = [newCallup, ...callups];
@@ -127,7 +141,7 @@ export default function CoachPage() {
   };
 
   const topCommitmentPlayer = [...players].sort(
-    (a, b) => b.commitmentScore - a.commitmentScore
+    (a, b) => (b.commitmentScore ?? b.attendanceRate ?? 0) - (a.commitmentScore ?? a.attendanceRate ?? 0)
   )[0];
   const topAttendancePlayer = [...players].sort(
     (a, b) => b.attendanceRate - a.attendanceRate
@@ -383,3 +397,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
+
+
+
