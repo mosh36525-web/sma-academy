@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { createRequire } from "node:module";
+import { initDatabase, pool } from "@/lib/db";
 
 const require = createRequire(import.meta.url);
 const webpush = require("web-push") as {
@@ -21,11 +22,80 @@ const globalStore = globalThis as typeof globalThis & {
   __smaPushSubscriptions?: Map<string, PushSubItem>;
 };
 
-function getSubsMap(): Map<string, PushSubItem> {
+function getMemorySubsMap(): Map<string, PushSubItem> {
   if (!globalStore.__smaPushSubscriptions) {
     globalStore.__smaPushSubscriptions = new Map<string, PushSubItem>();
   }
   return globalStore.__smaPushSubscriptions;
+}
+
+async function ensurePushTable(): Promise<boolean> {
+  try {
+    await initDatabase();
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        endpoint TEXT PRIMARY KEY,
+        player_id TEXT,
+        subscription_json JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function upsertSubscription(sub: PushSubItem): Promise<void> {
+  const memMap = getMemorySubsMap();
+  memMap.set(sub.endpoint, sub);
+
+  const dbReady = await ensurePushTable();
+  if (!dbReady) return;
+
+  await pool.query(
+    `
+      INSERT INTO push_subscriptions (endpoint, player_id, subscription_json, updated_at)
+      VALUES ($1, $2, $3::jsonb, NOW())
+      ON CONFLICT (endpoint) DO UPDATE SET
+        player_id = COALESCE(EXCLUDED.player_id, push_subscriptions.player_id),
+        subscription_json = EXCLUDED.subscription_json,
+        updated_at = NOW()
+    `,
+    [sub.endpoint, sub.playerId || null, JSON.stringify(sub)]
+  );
+}
+
+async function deleteSubscription(endpoint: string): Promise<void> {
+  getMemorySubsMap().delete(endpoint);
+  const dbReady = await ensurePushTable();
+  if (!dbReady) return;
+  await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [endpoint]);
+}
+
+async function listSubscriptions(): Promise<PushSubItem[]> {
+  const dbReady = await ensurePushTable();
+  if (dbReady) {
+    const { rows } = await pool.query(
+      "SELECT endpoint, player_id, subscription_json FROM push_subscriptions ORDER BY updated_at DESC"
+    );
+    const items: PushSubItem[] = [];
+    for (const row of rows) {
+      const rawObj =
+        typeof row.subscription_json === "string"
+          ? (JSON.parse(row.subscription_json) as PushSubItem)
+          : (row.subscription_json as PushSubItem);
+      if (rawObj && rawObj.endpoint) {
+        items.push({
+          ...rawObj,
+          endpoint: rawObj.endpoint || String(row.endpoint),
+          playerId: row.player_id || rawObj.playerId,
+        });
+      }
+    }
+    return items;
+  }
+  return Array.from(getMemorySubsMap().values());
 }
 
 function configureVapid(): boolean {
@@ -38,12 +108,20 @@ function configureVapid(): boolean {
 }
 
 export async function GET() {
-  const subs = Array.from(getSubsMap().values());
-  return NextResponse.json({
-    ok: true,
-    vapidConfigured: Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
-    subscribersCount: subs.length,
-  });
+  try {
+    const subs = await listSubscriptions();
+    return NextResponse.json({
+      ok: true,
+      vapidConfigured: Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
+      subscribersCount: subs.length,
+    });
+  } catch (error) {
+    console.error("Push GET error:", error);
+    return NextResponse.json(
+      { ok: false, error: "Failed to load push subscriptions." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -57,8 +135,6 @@ export async function POST(req: NextRequest) {
       url?: string;
       targetPlayerIds?: string[];
     };
-
-    const subsMap = getSubsMap();
 
     if (body.action === "send") {
       if (!configureVapid()) {
@@ -74,7 +150,7 @@ export async function POST(req: NextRequest) {
         url: body.url || "/player",
       });
 
-      const allSubs = Array.from(subsMap.values());
+      const allSubs = await listSubscriptions();
       const targets =
         Array.isArray(body.targetPlayerIds) && body.targetPlayerIds.length > 0
           ? allSubs.filter((s) => !s.playerId || body.targetPlayerIds?.includes(s.playerId))
@@ -91,7 +167,7 @@ export async function POST(req: NextRequest) {
               ? Number((err as { statusCode?: number }).statusCode)
               : 0;
           if (statusCode === 404 || statusCode === 410) {
-            subsMap.delete(sub.endpoint);
+            await deleteSubscription(sub.endpoint);
           }
         }
       }
@@ -107,14 +183,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    subsMap.set(sub.endpoint, {
+    await upsertSubscription({
       ...sub,
       playerId: body.playerId || sub.playerId,
     });
 
+    const updatedSubs = await listSubscriptions();
     return NextResponse.json({
       ok: true,
-      subscribersCount: subsMap.size,
+      subscribersCount: updatedSubs.length,
     });
   } catch (error) {
     console.error("Push route error:", error);

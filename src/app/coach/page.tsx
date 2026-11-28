@@ -234,7 +234,31 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
-        const handleExportCallupsCsv = () => {
+          const handleTestPushNotification = async () => {
+    try {
+      const res = await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          title: "اختبار إشعار - أكاديمية SMA",
+          body: "إشعار تجريبي للتأكد من عمل Web Push + VAPID بنجاح.",
+          url: "/player",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        setNotice(`تم إرسال إشعار Push التجريبي (${data.sent ?? 0} مشترك) ✓`);
+      } else {
+        setNotice(data?.error || "تعذر إرسال الإشعار التجريبي — تأكد من إعداد مفاتيح VAPID.");
+      }
+    } catch {
+      setNotice("حدث خطأ أثناء الاتصال بخدمة الإشعارات.");
+    }
+    setTimeout(() => setNotice(""), 3500);
+  };
+
+  const handleExportCallupsCsv = () => {
     const rows: string[][] = [
       ["المباراة / المنافس", "التاريخ", "الملعب", "الحالة", "اسم اللاعب", "حالة الرد"],
     ];
@@ -725,6 +749,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
