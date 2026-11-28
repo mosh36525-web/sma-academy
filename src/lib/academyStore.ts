@@ -147,13 +147,13 @@ function mapDbPlayer(row: any): PlayerRecord {
       ? "EXPIRING"
       : "ACTIVE";
 
-  const tech = Number(row.technical_rating ?? row.technicalRating ?? 8.0);
-  const phys = Number(row.physical_rating ?? row.physicalRating ?? 8.0);
-  const disc = Number(row.discipline_rating ?? row.disciplineRating ?? 8.5);
+  const tech = Number(row.technical_rating ?? row.technicalRating ?? 0);
+  const phys = Number(row.physical_rating ?? row.physicalRating ?? 0);
+  const disc = Number(row.discipline_rating ?? row.disciplineRating ?? 0);
   const overall = Number(
     row.overallRating ?? row.overall_rating ?? Number(((tech + phys + disc) / 3).toFixed(1))
   );
-  const attendance = Number(row.attendance_rate ?? row.attendanceRate ?? 100);
+  const attendance = Number(row.attendance_rate ?? row.attendanceRate ?? 0);
   const subUntil = String(
     row.subscription_until ?? row.subscriptionUntil ?? row.subscriptionEnd ?? ""
   );
@@ -180,15 +180,15 @@ function mapDbPlayer(row: any): PlayerRecord {
     trainingRatings: Array.isArray(row.trainingRatings) ? row.trainingRatings : [tech],
     matchRatings: Array.isArray(row.matchRatings) ? row.matchRatings : [overall],
     skills: row.skills ?? {
-      passing: Math.min(99, Math.round(tech * 10)),
-      shooting: Math.min(99, Math.round(tech * 9.6)),
-      dribbling: Math.min(99, Math.round(tech * 9.8)),
-      pace: Math.min(99, Math.round(phys * 10)),
-      defense: Math.min(99, Math.round(disc * 9.5)),
-      tactics: Math.min(99, Math.round(((tech + disc) / 2) * 9.6)),
-      discipline: Math.min(99, Math.round(disc * 10)),
+      passing: Number(row.skills?.passing ?? 0),
+      shooting: Number(row.skills?.shooting ?? 0),
+      dribbling: Number(row.skills?.dribbling ?? 0),
+      pace: Number(row.skills?.pace ?? 0),
+      defense: Number(row.skills?.defense ?? 0),
+      tactics: Number(row.skills?.tactics ?? 0),
+      discipline: Number(row.skills?.discipline ?? 0),
     },
-    badges: Array.isArray(row.badges) ? row.badges : ["منضبط"],
+    badges: Array.isArray(row.badges) ? row.badges : [],
     matchCallupStatus: String(row.matchCallupStatus ?? "PENDING"),
     coachNotes: String(row.coach_notes ?? row.coachNotes ?? ""),
     updatedAt: String(row.updated_at ?? row.updatedAt ?? ""),
@@ -512,6 +512,7 @@ export async function fetchTrialRequests(): Promise<TrialRequest[]> {
 }
 
 export const loadTrialRequests = fetchTrialRequests;
+
 
 
 

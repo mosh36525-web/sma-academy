@@ -22,10 +22,10 @@ export async function POST(req: Request) {
     const phone = String(body.phone || "").trim();
     const subscriptionStatus = String(body.subscription_status || body.subscriptionStatus || "ACTIVE");
     const subscriptionUntil = String(body.subscription_until || body.subscriptionUntil || "");
-    const attendanceRate = Number(body.attendance_rate ?? body.attendanceRate ?? 100);
-    const technicalRating = Number(body.technical_rating ?? body.technicalRating ?? 8.0);
-    const physicalRating = Number(body.physical_rating ?? body.physicalRating ?? 8.0);
-    const disciplineRating = Number(body.discipline_rating ?? body.disciplineRating ?? 8.5);
+    const attendanceRate = Number(body.attendance_rate ?? body.attendanceRate ?? 0);
+    const technicalRating = Number(body.technical_rating ?? body.technicalRating ?? 0);
+    const physicalRating = Number(body.physical_rating ?? body.physicalRating ?? 0);
+    const disciplineRating = Number(body.discipline_rating ?? body.disciplineRating ?? 0);
     const coachNotes = String(body.coach_notes ?? body.coachNotes ?? "");
     const coachName = String(body.coach_name ?? body.coachName ?? "").trim();
     const avatarUrl = String(body.avatar_url ?? body.avatarUrl ?? "").trim();
@@ -81,5 +81,6 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }
 }
+
 
 
