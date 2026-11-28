@@ -60,6 +60,10 @@ export default function AdminPage() {
   const [imgUrl, setImgUrl] = useState("");
   const [imgCaption, setImgCaption] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [mediaType, setMediaType] = useState<"image" | "video">("image");
+  const [memberSearch, setMemberSearch] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     const savedEmail = getSavedAdminEmail();
@@ -222,23 +226,79 @@ export default function AdminPage() {
     setFeedback(`تمت إزالة صلاحية الأدمن عن ${email}.`);
   };
 
+  const handleGalleryFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.type.startsWith("video/")) {
+      setMediaType("video");
+      if (file.size > 4 * 1024 * 1024) {
+        setFeedback("يفضل استخدام رابط فيديو مباشر أو YouTube للملفات الكبيرة، وتم اختيار وضع الفيديو.");
+      }
+    } else {
+      setMediaType("image");
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImgUrl(reader.result);
+        if (!imgTitle.trim()) {
+          setImgTitle(file.name.replace(/\.[^/.]+$/, ""));
+        }
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleAddGalleryItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!imgTitle.trim() || !imgUrl.trim()) return;
-    const newItem: ShowcaseItem = {
+    const rawUrl = imgUrl.trim();
+    const isVideoLink =
+      mediaType === "video" ||
+      /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(rawUrl) ||
+      /(youtube\.com|youtu\.be|vimeo\.com)/i.test(rawUrl) ||
+      rawUrl.startsWith("data:video/");
+
+    const newItem = {
       id: `g_${Date.now()}`,
       title: imgTitle.trim(),
-      tag: imgTag.trim() || "الأكاديمية",
-      imageUrl: imgUrl.trim(),
-      caption: imgCaption.trim() || "لقطة من أنشطة أكاديمية المدينة الرياضية بحي الروابي",
-    };
+      tag: imgTag.trim() || (isVideoLink ? "فيديو" : "الأكاديمية"),
+      type: isVideoLink ? "video" : "image",
+      mediaType: isVideoLink ? "video" : "image",
+      imageUrl: rawUrl,
+      videoUrl: isVideoLink ? rawUrl : undefined,
+      caption:
+        imgCaption.trim() ||
+        (isVideoLink
+          ? "فيديو من تدريبات وأنشطة أكاديمية المدينة الرياضية"
+          : "لقطة من أنشطة أكاديمية المدينة الرياضية بحي الروابي"),
+    } as unknown as ShowcaseItem;
+
     const updated = [newItem, ...gallery];
     setGallery(updated);
     saveGallery(updated);
     setImgTitle("");
     setImgUrl("");
     setImgCaption("");
-    setFeedback("تمت إضافة صورة العرض الجديدة بنجاح.");
+    setMediaType("image");
+    setFeedback(isVideoLink ? "تمت إضافة الفيديو إلى الجاليري بنجاح." : "تمت إضافة صورة العرض الجديدة بنجاح.");
+  };
+
+    const handleRefreshAll = async () => {
+    setIsRefreshing(true);
+    try {
+      const [loadedAdmins, loadedGallery, loadedPlayers] = await Promise.all([
+        loadAdmins(),
+        loadGallery(),
+        loadPlayers(),
+      ]);
+      setAdmins(loadedAdmins);
+      setGallery(loadedGallery as unknown as ShowcaseItem[]);
+      setPlayers(loadedPlayers);
+      setFeedback("تم تحديث جميع البيانات من قاعدة البيانات ✓");
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   const handleDeleteGalleryItem = (id: string) => {
@@ -250,7 +310,7 @@ export default function AdminPage() {
 
   const handleCycleSubscription = (playerId: string) => {
     const order: PlayerRecord["subscriptionStatus"][] = ["ACTIVE", "EXPIRING", "EXPIRED"];
-    const updated = players.map((p) => {
+    const updated = players.filter((p) => !memberSearch.trim() || [p.name, p.accessCode, p.position, p.ageGroup].filter(Boolean).join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase())).map((p) => {
       if (p.id !== playerId) return p;
       const next = order[(order.indexOf(p.subscriptionStatus) + 1) % order.length];
       return { ...p, subscriptionStatus: next };
@@ -577,7 +637,7 @@ export default function AdminPage() {
               <p className="text-xs text-slate-400">لا يوجد مدربون مسجلون بعد.</p>
             ) : (
               <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {coachesList.map((c) => (
+                {coachesList.filter((c) => !memberSearch.trim() || [c.name, c.accessCode, c.specialty, c.ageGroup].filter(Boolean).join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase())).map((c) => (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-bold text-white">{c.name}</p>
@@ -587,8 +647,15 @@ export default function AdminPage() {
                     <button
                       type="button"
                       onClick={async () => {
+                        if (confirmDeleteId !== `coach_${c.id}`) {
+                          setConfirmDeleteId(`coach_${c.id}`);
+                          setFeedback(`اضغط "حذف" مرة أخرى لتأكيد حذف المدرب ${c.name}`);
+                          return;
+                        }
                         await deleteCoach(c.id);
                         setCoachesList((prev) => prev.filter((item) => item.id !== c.id));
+                        setConfirmDeleteId(null);
+                        setFeedback(`تم حذف المدرب ${c.name} نهائياً ✓`);
                       }}
                       className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-xs font-bold"
                     >
@@ -610,7 +677,7 @@ export default function AdminPage() {
               <p className="text-xs text-slate-400">لا يوجد لاعبون مسجلون بعد.</p>
             ) : (
               <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {players.map((p) => (
+                {players.filter((p) => !memberSearch.trim() || [p.name, p.accessCode, p.position, p.ageGroup].filter(Boolean).join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase())).map((p) => (
                   <div key={p.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 flex items-start justify-between gap-3">
                     <div className="space-y-1 min-w-0">
                       <p className="text-sm font-bold text-white truncate">{p.name}</p>
@@ -673,7 +740,7 @@ export default function AdminPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
-                  {players.map((p) => {
+                  {players.filter((p) => !memberSearch.trim() || [p.name, p.accessCode, p.position, p.ageGroup].filter(Boolean).join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase())).map((p) => {
                     const badgeStyle =
                       p.subscriptionStatus === "ACTIVE"
                         ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
@@ -818,6 +885,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
