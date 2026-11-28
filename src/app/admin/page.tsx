@@ -484,60 +484,7 @@ export default function AdminPage() {
             </form>
           </section>
 
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-amber-400" />
-                إدارة صلاحيات الأدمن
-              </h2>
-              <span className="text-xs text-slate-400">يمكنك إضافة أدمن جدد في أي وقت من هنا</span>
-            </div>
-
-            <form onSubmit={handleAddAdmin} className="flex flex-col sm:flex-row gap-3">
-              <input
-                type="email"
-                required
-                value={newAdminEmail}
-                onChange={(e) => setNewAdminEmail(e.target.value)}
-                placeholder="إيميل الأدمن الجديد (مثال: coach@example.com)"
-                className="flex-1 px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-amber-400"
-              />
-              <button
-                type="submit"
-                className="px-5 py-2.5 rounded-xl bg-[#881337] hover:bg-[#9F1239] text-white text-sm font-bold transition"
-              >
-                إضافة أدمن
-              </button>
-            </form>
-
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {admins.map((admin) => (
-                <div
-                  key={admin.email}
-                  className="flex items-center justify-between gap-2 bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-white truncate">{admin.email}</p>
-                    <p className="text-[11px] text-amber-400">
-                      {admin.role === "SUPER_ADMIN" ? "الأدمن الرئيسي" : "أدمن إضافي"}
-                    </p>
-                  </div>
-                  {!isSuperAdmin(admin.email) && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveAdmin(admin.email)}
-                      className="p-2 rounded-lg text-red-400 hover:bg-red-950/50 transition"
-                      title="حذف الأدمن"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
+<section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-emerald-400" />
@@ -642,78 +589,7 @@ export default function AdminPage() {
             </form>
           </section>
 
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
-            <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
-              <Images className="w-5 h-5 text-amber-400" />
-              إدارة صور العرض في الموقع
-            </h2>
-
-            <form onSubmit={handleAddGalleryItem} className="grid md:grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={imgTitle}
-                onChange={(e) => setImgTitle(e.target.value)}
-                placeholder="عنوان الصورة (مثال: تمرين اللياقة المسائي)"
-                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-              />
-              <input
-                type="text"
-                value={imgTag}
-                onChange={(e) => setImgTag(e.target.value)}
-                placeholder="الوسم (مثال: تدريبات / مباريات)"
-                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-              />
-              <input
-                type="url"
-                required
-                value={imgUrl}
-                onChange={(e) => setImgUrl(e.target.value)}
-                placeholder="رابط الصورة المباشر (https://...)"
-                className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-              />
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={imgCaption}
-                  onChange={(e) => setImgCaption(e.target.value)}
-                  placeholder="وصف مختصر للصورة"
-                  className="flex-1 px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  إضافة
-                </button>
-              </div>
-            </form>
-
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {gallery.map((item) => (
-                <div key={item.id} className="bg-[#0B1120] border border-slate-800 rounded-xl overflow-hidden">
-                  <img src={item.imageUrl} alt={item.title} className="w-full h-36 object-cover" />
-                  <div className="p-3.5 flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-white">{item.title}</p>
-                      <p className="text-xs text-slate-400 line-clamp-1">{item.caption}</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteGalleryItem(item.id)}
-                      className="p-1.5 rounded-lg text-red-400 hover:bg-red-950/50"
-                      title="حذف الصورة"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+<section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-emerald-400" />
               متابعة اشتراكات اللاعبين (اضغط على الحالة لتبديلها)
@@ -857,6 +733,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
