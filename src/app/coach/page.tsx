@@ -234,7 +234,46 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
-          const handleTestPushNotification = async () => {
+            const handleRemindPendingPush = async (targetCallup: MatchCallup) => {
+    try {
+      const pids = Array.from(new Set(targetCallup.selectedPlayerIds ?? targetCallup.playerIds ?? []));
+      const resps = targetCallup.responses || {};
+      const pendingIds = pids.filter((pid) => {
+        const st = resps[pid];
+        return st !== "CONFIRMED" && st !== "APOLOGIZED";
+      });
+
+      if (pendingIds.length === 0) {
+        setNotice("جميع اللاعبين في هذا الاستدعاء قاموا بالرد بالفعل ✓");
+        setTimeout(() => setNotice(""), 3000);
+        return;
+      }
+
+      const matchLabel = targetCallup.matchTitle || targetCallup.opponent || "استدعاء مباراة";
+      const res = await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send",
+          targetPlayerIds: pendingIds,
+          title: `تذكير استدعاء: ${matchLabel}`,
+          body: `بانتظار ردك على استدعاء (${matchLabel}) — يرجى تأكيد الحضور أو الاعتذار.`,
+          url: "/player",
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        setNotice(`تم إرسال تذكير Push لـ ${pendingIds.length} لاعب بانتظار الرد (${data.sent ?? 0} إشعار) ✓`);
+      } else {
+        setNotice(data?.error || "تعذر إرسال تذكير Push — تحقق من إعدادات VAPID.");
+      }
+    } catch {
+      setNotice("حدث خطأ أثناء إرسال تذكير Push.");
+    }
+    setTimeout(() => setNotice(""), 3500);
+  };
+
+  const handleTestPushNotification = async () => {
     try {
       const res = await fetch("/api/push", {
         method: "POST",
@@ -442,12 +481,23 @@ export default function CoachPage() {
           {sentCallups.length === 0 ? (
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
-            <div className="grid md:grid-cols-2 gap-4">
+            
+          <div className="space-y-3">
+              <div className="grid md:grid-cols-2 gap-4">
               {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  {!c.expired && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRemindPendingPush(c)}
+                      className="mt-3 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-extrabold transition"
+                    >
+                      تذكير المنتظرين Push
+                    </button>
+                  )}
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
                       <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
@@ -488,6 +538,7 @@ export default function CoachPage() {
                   </div>
                 );
               })}
+            </div>
             </div>
           )}
         </div>
@@ -696,12 +747,23 @@ export default function CoachPage() {
           {sentCallups.length === 0 ? (
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
-            <div className="grid md:grid-cols-2 gap-4">
+            
+          <div className="space-y-3">
+              <div className="grid md:grid-cols-2 gap-4">
               {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  {!c.expired && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRemindPendingPush(c)}
+                      className="mt-3 px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-extrabold transition"
+                    >
+                      تذكير المنتظرين Push
+                    </button>
+                  )}
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-black text-white">{c.matchTitle || c.opponent || "استدعاء مباراة"}</p>
                       <span className="text-xs text-amber-400">{c.matchDate || c.matchTime || ""}</span>
@@ -743,12 +805,16 @@ export default function CoachPage() {
                 );
               })}
             </div>
+            </div>
           )}
         </div>
       </div>
     </div>
   );
 }
+
+
+
 
 
 
