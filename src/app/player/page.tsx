@@ -522,6 +522,51 @@ export default function PlayerPage() {
             );
           })()}
 
+                    {(() => {
+            const playerHistory = callups.filter((c) =>
+              player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
+            );
+            if (playerHistory.length === 0) return null;
+            return (
+              <div className="pt-3 border-t border-slate-800 space-y-2">
+                <div className="text-xs font-extrabold text-white">سجل المباريات والردود ({playerHistory.length})</div>
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                  {playerHistory.slice(0, 6).map((item) => {
+                    const rStatus = (item.responses && player ? item.responses[player.id] : "") || "PENDING";
+                    const statusLabel = item.expired
+                      ? "منتهي"
+                      : rStatus === "CONFIRMED"
+                      ? "مؤكد ✓"
+                      : rStatus === "APOLOGIZED"
+                      ? "معتذر ✗"
+                      : "بانتظار الرد";
+                    const statusClass = item.expired
+                      ? "bg-slate-800 text-slate-400 border-slate-700"
+                      : rStatus === "CONFIRMED"
+                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                      : rStatus === "APOLOGIZED"
+                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                      : "bg-amber-500/15 text-amber-300 border-amber-500/30";
+                    return (
+                      <div
+                        key={item.id}
+                        className="px-3 py-2 rounded-xl bg-[#0B1120] border border-slate-800/90 flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="truncate">
+                          <span className="font-bold text-white">{item.matchTitle || item.opponent || "مباراة"}</span>
+                          <span className="text-slate-400"> • {item.matchDate || "موعد غير محدد"}</span>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-full border font-bold shrink-0 ${statusClass}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-white">حالة الاشتراك</div>
@@ -587,6 +632,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 

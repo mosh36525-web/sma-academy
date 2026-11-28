@@ -191,6 +191,7 @@ export default function CoachPage() {
   };
 
     const [sentCallups, setSentCallups] = useState<MatchCallup[]>([]);
+  const [callupTab, setCallupTab] = useState<"active" | "archive">("active");
   const prevResponsesRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
@@ -320,12 +321,34 @@ export default function CoachPage() {
             </button>
           </form>
         <div className="lg:col-span-3 bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+            <div className="inline-flex rounded-xl bg-[#0B1120] border border-slate-800 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCallupTab("active")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  callupTab === "active" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
+                }`}
+              >
+                النشطة ({sentCallups.filter((item) => !item.expired).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCallupTab("archive")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  callupTab === "archive" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                الأرشيف ({sentCallups.filter((item) => Boolean(item.expired)).length})
+              </button>
+            </div>
+          </div>
           {sentCallups.length === 0 ? (
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
-              {[...sentCallups].sort((a, b) => Number(Boolean(a.expired)) - Number(Boolean(b.expired))).slice(0, 6).map((c) => {
+              {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
@@ -552,12 +575,34 @@ export default function CoachPage() {
           </form>
         </div>
         <div className="lg:col-span-3 bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-extrabold text-white">متابعة ردود اللاعبين على الاستدعاءات</h2>
+            <div className="inline-flex rounded-xl bg-[#0B1120] border border-slate-800 p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setCallupTab("active")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  callupTab === "active" ? "bg-amber-500 text-slate-950" : "text-slate-300 hover:text-white"
+                }`}
+              >
+                النشطة ({sentCallups.filter((item) => !item.expired).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setCallupTab("archive")}
+                className={`px-3 py-1 rounded-lg transition ${
+                  callupTab === "archive" ? "bg-slate-700 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                الأرشيف ({sentCallups.filter((item) => Boolean(item.expired)).length})
+              </button>
+            </div>
+          </div>
           {sentCallups.length === 0 ? (
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
-              {[...sentCallups].sort((a, b) => Number(Boolean(a.expired)) - Number(Boolean(b.expired))).slice(0, 6).map((c) => {
+              {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
@@ -609,6 +654,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
