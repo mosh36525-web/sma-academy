@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import PwaStatusBar from "../../components/PwaStatusBar";
 import {
   Award,
   Bell,
@@ -294,6 +295,7 @@ export default function PlayerPage() {
   if (loading) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4 animate-pulse">
           <div className="h-5 w-40 bg-slate-800 rounded-lg" />
           <div className="h-4 w-64 bg-slate-800/80 rounded-lg" />
@@ -307,6 +309,7 @@ export default function PlayerPage() {
   if (!unlocked || !player) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between">
             <div>
@@ -366,6 +369,7 @@ export default function PlayerPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-6">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-white">بطاقة اللاعب • أكاديمية المدينة</h1>
@@ -474,6 +478,7 @@ export default function PlayerPage() {
                     : "bg-amber-500/15 border-amber-500/40 text-amber-200"
                 }`}
               >
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                 <div className="space-y-1">
                   <div className="text-sm font-extrabold">
                     {isExpiredSub
@@ -544,6 +549,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 

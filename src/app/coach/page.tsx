@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import PwaStatusBar from "../../components/PwaStatusBar";
 import {
   ClipboardCheck,
   Star,
@@ -436,6 +437,7 @@ export default function CoachPage() {
   if (!coachUnlocked) {
     return (
       <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
         <div className="w-full max-w-md bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -517,6 +519,7 @@ export default function CoachPage() {
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                   {!c.expired && (
                     <button
                       type="button"
@@ -577,6 +580,7 @@ export default function CoachPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-6">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 bg-[#111827] border border-slate-800 rounded-2xl p-4">
         <div>
           <h1 className="text-xl font-black text-white">بوابة المدرب — {activeCoach?.name}</h1>
@@ -783,6 +787,7 @@ export default function CoachPage() {
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                   {!c.expired && (
                     <button
                       type="button"
@@ -840,6 +845,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
+import PwaStatusBar from "../../components/PwaStatusBar";
 import {
   Shield,
   UserPlus,
@@ -501,6 +502,7 @@ export default function AdminPage() {
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center">
@@ -1080,6 +1082,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
