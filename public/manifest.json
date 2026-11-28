@@ -1,0 +1,23 @@
+﻿{
+  "name": "أكاديمية المدينة الرياضية",
+  "short_name": "S.M.A",
+  "description": "منظومة أكاديمية المدينة الرياضية بحي الروابي بالمدينة المنورة",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1120",
+  "theme_color": "#881337",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
