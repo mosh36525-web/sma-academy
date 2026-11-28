@@ -234,7 +234,35 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
-            const handleRemindPendingPush = async (targetCallup: MatchCallup) => {
+              const handleCopyCallupWhatsApp = async (targetCallup: MatchCallup) => {
+    try {
+      const title = String(targetCallup.matchTitle || targetCallup.opponent || "استدعاء مباراة").trim();
+      const dateStr = String(targetCallup.matchDate || targetCallup.matchTime || "").trim();
+      const venueStr = String(targetCallup.location || targetCallup.venue || "ملعب الأكاديمية").trim();
+      const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://sma-academy.vercel.app";
+      const playerPortalUrl = `${origin}/player`;
+
+      const lines = [
+        `⚽ *استدعاء مباراة — أكاديمية SMA*`,
+        `🏆 *اللقاء:* ${title}`,
+        dateStr ? `📅 *الموعد:* ${dateStr}` : "",
+        `📍 *الملعب:* ${venueStr}`,
+        `يرجى تأكيد الحضور أو الاعتذار عبر بوابة اللاعب:`,
+        playerPortalUrl,
+      ].filter(Boolean);
+
+      const text = lines.join("\n");
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+      setNotice(`تم نسخ رسالة واتساب الخاصة بـ "${title}" ✓`);
+    } catch {
+      setNotice("تعذر نسخ رسالة واتساب تلقائياً.");
+    }
+    setTimeout(() => setNotice(""), 3000);
+  };
+
+  const handleRemindPendingPush = async (targetCallup: MatchCallup) => {
     try {
       const pids = Array.from(new Set(targetCallup.selectedPlayerIds ?? targetCallup.playerIds ?? []));
       const resps = targetCallup.responses || {};
@@ -812,6 +840,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
