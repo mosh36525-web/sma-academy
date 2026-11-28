@@ -54,6 +54,7 @@ export default function AdminPage() {
   const [coachSpecialty, setCoachSpecialty] = useState("مدرب عام");
   const [coachesList, setCoachesList] = useState<CoachRecord[]>([]);
   const [notice, setNotice] = useState("");
+  const [pushStatus, setPushStatus] = useState<{ vapidConfigured: boolean; subscribersCount: number; loading: boolean }>({ vapidConfigured: false, subscribersCount: 0, loading: true });
 
   const [imgTitle, setImgTitle] = useState("");
   const [imgTag, setImgTag] = useState("تدريبات");
@@ -68,6 +69,25 @@ export default function AdminPage() {
   const [newAdminPin, setNewAdminPin] = useState("");
   const [confirmAdminPin, setConfirmAdminPin] = useState("");
 
+    const refreshPushStatus = async () => {
+    setPushStatus((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await fetch("/api/push", { cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && data?.ok) {
+        setPushStatus({
+          vapidConfigured: Boolean(data.vapidConfigured),
+          subscribersCount: Number(data.subscribersCount ?? 0),
+          loading: false,
+        });
+        return;
+      }
+    } catch {
+      // ignore network error
+    }
+    setPushStatus((prev) => ({ ...prev, loading: false }));
+  };
+
   useEffect(() => {
     const savedEmail = getSavedAdminEmail();
     setActiveEmail(savedEmail);
@@ -78,6 +98,7 @@ export default function AdminPage() {
         loadGallery(),
         loadPlayers(),
         loadCoaches(),
+        refreshPushStatus(),
       ]);
       if (!active) return;
       setAdmins(loadedAdmins);
@@ -295,6 +316,7 @@ export default function AdminPage() {
         loadGallery(),
         loadPlayers(),
         loadCoaches(),
+        refreshPushStatus(),
       ]);
       setAdmins(loadedAdmins);
       setGallery(loadedGallery as unknown as ShowcaseItem[]);
@@ -1058,6 +1080,7 @@ export default function AdminPage() {
     </div>
   );
 }
+
 
 
 
