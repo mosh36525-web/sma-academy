@@ -23,6 +23,9 @@ export default function PlayerPage() {
   const [codeInput, setCodeInput] = useState<string>("");
   const [unlocked, setUnlocked] = useState<boolean>(false);
   const [codeError, setCodeError] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(true);
+  const [toastMsg, setToastMsg] = useState<string>("");
+  const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
 
   useEffect(() => {
     let active = true;
@@ -33,6 +36,7 @@ export default function PlayerPage() {
       ]);
       if (!active) return;
       setPlayers(loaded);
+      setLoading(false);
       setCallups(loadedCallups);
 
       const savedCode =
@@ -90,6 +94,24 @@ export default function PlayerPage() {
     player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
   );
 
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => {
+      setToastMsg((prev) => (prev === msg ? "" : prev));
+    }, 2800);
+  };
+
+  const handleCardMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: Number((-y * 10).toFixed(2)), ry: Number((x * 12).toFixed(2)) });
+  };
+
+  const handleCardMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0 });
+  };
+
   const handleCallupResponse = (status: "CONFIRMED" | "APOLOGIZED") => {
     if (!player) return;
     const updated = players.map((p) =>
@@ -97,7 +119,25 @@ export default function PlayerPage() {
     );
     setPlayers(updated);
     savePlayers(updated);
+    showToast(
+      status === "CONFIRMED"
+        ? "تم تأكيد حضورك للمباراة بنجاح ✓"
+        : "تم تسجيل اعتذارك عن المباراة."
+    );
   };
+
+  if (loading) {
+    return (
+      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4 animate-pulse">
+          <div className="h-5 w-40 bg-slate-800 rounded-lg" />
+          <div className="h-4 w-64 bg-slate-800/80 rounded-lg" />
+          <div className="h-11 w-full bg-slate-800 rounded-xl" />
+          <div className="h-10 w-32 bg-emerald-900/40 rounded-xl" />
+        </div>
+      </div>
+    );
+  }
 
   if (!unlocked || !player) {
     return (
@@ -291,6 +331,52 @@ export default function PlayerPage() {
           </div>
         </section>
       </div>
+      <div className="max-w-4xl mx-auto pt-2">
+        <div
+          onMouseMove={handleCardMouseMove}
+          onMouseLeave={handleCardMouseLeave}
+          style={{
+            transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+            transition: "transform 160ms ease-out",
+          }}
+          className="bg-gradient-to-br from-slate-900 via-[#111827] to-emerald-950/30 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl"
+        >
+          <div className="flex items-center gap-4">
+            {player.avatarUrl ? (
+              <img
+                src={player.avatarUrl}
+                alt={player.name}
+                className="w-16 h-16 rounded-2xl object-cover border border-emerald-500/40 shadow-md"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-black text-xl">
+                {player.name.slice(0, 1)}
+              </div>
+            )}
+            <div>
+              <p className="text-xs text-emerald-400 font-bold">بطاقة اللاعب التفاعلية</p>
+              <h2 className="text-lg font-black text-white">{player.name}</h2>
+              <p className="text-xs text-slate-400">
+                {player.ageGroup} • {player.position}
+                {player.accessCode ? ` • كود: ${player.accessCode}` : ""}
+              </p>
+            </div>
+          </div>
+          <div className="text-left">
+            <p className="text-xs text-slate-400">التقييم العام</p>
+            <p className="text-2xl font-black text-amber-400">
+              {player.overallRating ?? player.technicalRating ?? "—"}/10
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {toastMsg && (
+        <div className="fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl bg-emerald-600/95 text-white text-xs font-bold shadow-2xl border border-emerald-400/40 transition-all">
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 }
+
