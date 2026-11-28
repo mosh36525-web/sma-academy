@@ -104,11 +104,55 @@ export default function PlayerPage() {
     }
   };
 
+    const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const subscribePlayerToPush = async (currentPlayerId?: string) => {
+    try {
+      if (typeof window === "undefined") return;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+      if (!vapidPublicKey) return;
+
+      const reg = await navigator.serviceWorker.ready;
+      if (!reg || !reg.pushManager) return;
+
+      const existingSub = await reg.pushManager.getSubscription();
+      const subscription =
+        existingSub ||
+        (await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as unknown as BufferSource,
+        }));
+
+      await fetch("/api/push", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "subscribe",
+          playerId: currentPlayerId || player?.id || "",
+          subscription: subscription.toJSON(),
+        }),
+      });
+    } catch {
+      // ignore push subscription error
+    }
+  };
+
   const handleEnableNotifications = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
     const perm = await Notification.requestPermission();
     setNotifPermission(perm);
     if (perm === "granted") {
+      void subscribePlayerToPush(player?.id);
       const activeC = callups.find((item) => !item.expired && (player ? (item.selectedPlayerIds ?? item.playerIds ?? []).includes(player.id) : false));
       if (activeC) {
         notifyPlayerCallup(`استدعاء: ${activeC.matchTitle || activeC.opponent || "مباراة"}`, `${buildCallupRemainingText(activeC, Date.now())} • الملعب: ${activeC.location || activeC.venue || "ملعب الأكاديمية"}`);
@@ -664,6 +708,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 
