@@ -27,6 +27,12 @@ export default function PlayerPage() {
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string>("");
+  const [nowTick, setNowTick] = useState<number>(0);
+  useEffect(() => {
+    setNowTick(Date.now());
+    const t = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
   const [notifPermission, setNotifPermission] = useState<string>(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"
   );
@@ -376,68 +382,105 @@ export default function PlayerPage() {
             <h2>استدعاء المباريات والاشتراك</h2>
           </div>
 
-          {latestCallup ? (
-            <div className="p-4 rounded-xl bg-[#0B1120] border border-slate-800 space-y-3">
-              <div className="font-bold text-white">
-                {latestCallup.matchTitle || latestCallup.opponent || "استدعاء مباراة"}
-              </div>
-              <div className="text-xs text-slate-400">
-                الموعد: {latestCallup.matchDate || latestCallup.matchTime || "يحدد لاحقاً"} • الملعب:{" "}
-                {latestCallup.location || latestCallup.venue || "ملعب الأكاديمية"}
-              </div>
-                            {(() => {
-                const currentStatus =
-                  (latestCallup.responses && player ? latestCallup.responses[player.id] : "") ||
-                  player?.matchCallupStatus ||
-                  "PENDING";
-                if (currentStatus === "CONFIRMED") {
-                  return (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">
-                      حالتك الحالية: مؤكد الحضور ✓
-                    </div>
-                  );
-                }
-                if (currentStatus === "APOLOGIZED") {
-                  return (
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-300 text-xs font-extrabold">
-                      حالتك الحالية: معتذر ✗
-                    </div>
-                  );
-                }
-                return (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                    حالتك الحالية: بانتظار ردك
+          {(() => {
+            const myResponse =
+              (latestCallup ? (latestCallup.responses?.[player.id] || "") : "") ||
+              (player.matchCallupStatus && player.matchCallupStatus !== "PENDING" ? player.matchCallupStatus : "");
+            const hasResponded = myResponse === "CONFIRMED" || myResponse === "APOLOGIZED";
+
+            if (!latestCallup) {
+              return <p className="text-xs text-slate-400">لا توجد استدعاءات مباريات نشطة حالياً.</p>;
+            }
+
+            if (hasResponded) {
+              return (
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-200 flex items-center justify-between gap-2">
+                  <span>
+                    تم تسجيل ردك على استدعاء ({latestCallup.matchTitle || latestCallup.opponent || "مباراة"}):{" "}
+                    {myResponse === "CONFIRMED" ? "تأكيد حضور ✓" : "اعتذار ✗"}
+                  </span>
+                  <span className="text-[11px] text-slate-300">تم إشعار المدرب</span>
+                </div>
+              );
+            }
+
+            const rawDateStr = String(latestCallup.matchDate || "").trim();
+            const rawTimeStr = String(latestCallup.matchTime || latestCallup.gatheringTime || "").trim();
+            const combinedCandidate = rawTimeStr ? `${rawDateStr} ${rawTimeStr}` : rawDateStr;
+            const parsedTarget = Date.parse(combinedCandidate);
+            const hasValidTarget = !Number.isNaN(parsedTarget);
+
+            let countdownText = "";
+            if (hasValidTarget) {
+              const diffMs = parsedTarget - nowTick;
+              if (diffMs > 0) {
+                const totalSec = Math.floor(diffMs / 1000);
+                const days = Math.floor(totalSec / 86400);
+                const hours = Math.floor((totalSec % 86400) / 3600);
+                const mins = Math.floor((totalSec % 3600) / 60);
+                const secs = totalSec % 60;
+                countdownText =
+                  days > 0
+                    ? `متبقي: ${days}ي ${hours}س ${mins}د ${secs}ث`
+                    : `متبقي: ${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+              } else {
+                countdownText = "بدأ موعد المباراة أو انتهى وقتها";
+              }
+            }
+
+            const formattedDateTime = hasValidTarget
+              ? new Intl.DateTimeFormat("ar-SA", {
+                  dateStyle: "medium",
+                  timeStyle: rawTimeStr ? "short" : undefined,
+                  timeZone: "Asia/Riyadh",
+                }).format(new Date(parsedTarget))
+              : `${rawDateStr || "يحدد لاحقاً"}${rawTimeStr ? ` • الساعة ${rawTimeStr}` : ""}`;
+
+            return (
+              <div className="p-4 rounded-xl bg-[#0B1120] border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="font-bold text-white">
+                    {latestCallup.matchTitle || latestCallup.opponent || "استدعاء مباراة"}
                   </div>
-                );
-              })()}
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleCallupResponse("CONFIRMED")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  تأكيد الحضور
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCallupResponse("APOLOGIZED")}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition"
-                >
-                  <XCircle className="w-4 h-4" />
-                  اعتذار
-                </button>
+                  {countdownText && (
+                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold tabular-nums">
+                      {countdownText}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-slate-300 space-y-1">
+                  <div>الموعد: {formattedDateTime}</div>
+                  <div className="text-slate-400">
+                    الملعب: {latestCallup.location || latestCallup.venue || "ملعب الأكاديمية - حي الروابي"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleCallupResponse("CONFIRMED")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    تأكيد الحضور
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCallupResponse("APOLOGIZED")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition"
+                  >
+                    <XCircle className="w-4 h-4" />
+                    اعتذار
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400">لا توجد استدعاءات مباريات نشطة حالياً.</p>
-          )}
+            );
+          })()}
 
           <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
             <div>
               <div className="text-xs font-bold text-white">حالة الاشتراك</div>
               <p className="text-[11px] text-slate-400">
-                كود اللاعب: {player.accessCode || player.id} • اشتراك حتى {player.subscriptionEnd || "2027-01-01"}
+                كود اللاعب: {player.accessCode || player.id} • اشتراك شهري (100 ريال / شهر) • ساري حتى {player.subscriptionEnd || "2027-01-01"}
               </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -498,6 +541,8 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+
 
 
 
