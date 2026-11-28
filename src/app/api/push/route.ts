@@ -153,7 +153,11 @@ export async function POST(req: NextRequest) {
       const allSubs = await listSubscriptions();
       const targets =
         Array.isArray(body.targetPlayerIds) && body.targetPlayerIds.length > 0
-          ? allSubs.filter((s) => !s.playerId || body.targetPlayerIds?.includes(s.playerId))
+          ? (() => {
+              const normalizedTargets = new Set(body.targetPlayerIds.map((id) => String(id).trim()).filter(Boolean));
+              const exactMatches = allSubs.filter((s) => s.playerId && normalizedTargets.has(String(s.playerId).trim()));
+              return exactMatches.length > 0 ? exactMatches : allSubs;
+            })()
           : allSubs;
 
       let sent = 0;
@@ -201,3 +205,4 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+

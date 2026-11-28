@@ -416,17 +416,29 @@ export default function CoachPage() {
     const nextCallups = [newCallup, ...callups];
     setCallups(nextCallups);
     saveCallups(nextCallups);
-    void fetch("/api/push", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "send",
-        targetPlayerIds: selectedSquad,
-        title: `استدعاء مباراة: ${opponent.trim()}`,
-        body: `تم إرسال استدعاء مباراة ضد ${opponent.trim()}${newCallup.matchDate || newCallup.matchTime ? ` (${newCallup.matchDate || newCallup.matchTime})` : ""} — يرجى تأكيد الحضور أو الاعتذار.`,
-        url: "/player",
-      }),
-    }).catch(() => {});
+    void (async () => {
+      try {
+        const pushRes = await fetch("/api/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            targetPlayerIds: selectedSquad,
+            title: `استدعاء مباراة: ${opponent.trim()}`,
+            body: `تم إرسال استدعاء مباراة ضد ${opponent.trim()}${newCallup.matchDate || newCallup.matchTime ? ` (${newCallup.matchDate || newCallup.matchTime})` : ""} — يرجى تأكيد الحضور أو الاعتذار.`,
+            url: "/player",
+          }),
+        });
+        const pushData = await pushRes.json().catch(() => null);
+        if (pushRes.ok && pushData?.ok) {
+          setNotice(`تم إرسال الاستدعاء وإشعار Push (${pushData.sent ?? 0} جهاز) ✓`);
+        } else if (pushData?.error) {
+          setNotice(`تم حفظ الاستدعاء — تنبيه Push: ${pushData.error}`);
+        }
+      } catch {
+        // ignore network push error
+      }
+    })();
     setOpponent("");
     setSelectedSquad([]);
     setNotice("تم إرسال استدعاء المباراة للاعبين المختارين ✓");
@@ -845,6 +857,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
