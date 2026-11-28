@@ -144,6 +144,7 @@ export default function CoachPage() {
     });
     setPlayers(updated);
     savePlayers(updated);
+    // renewal ready
     setNotice("تم حفظ التقييمات والحضور بنجاح ✓");
     setTimeout(() => setNotice(""), 3000);
   };
@@ -233,7 +234,22 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
-    const handleMarkCallupExpired = async (callup: MatchCallup) => {
+      const handleRenewPlayerSubscription = async (targetPlayer: PlayerRecord) => {
+    const baseMs = Date.parse(String(targetPlayer.subscriptionEnd || ""));
+    const startMs = Number.isNaN(baseMs) || baseMs < Date.now() ? Date.now() : baseMs;
+    const nextEndDate = new Date(startMs + 30 * 86400000).toISOString().slice(0, 10);
+    const updatedList = players.map((p) =>
+      p.id === targetPlayer.id
+        ? { ...p, subscriptionStatus: "ACTIVE" as const, subscriptionEnd: nextEndDate }
+        : p
+    );
+    setPlayers(updatedList);
+    await savePlayers(updatedList);
+    setNotice(`تم تجديد الاشتراك الشهري (100 ريال / شهر) للاعب "${targetPlayer.name}" حتى ${nextEndDate} ✓`);
+    setTimeout(() => setNotice(""), 3500);
+  };
+
+  const handleMarkCallupExpired = async (callup: MatchCallup) => {
     const updated: MatchCallup = { ...callup, expired: true };
     setSentCallups((prev) => prev.map((item) => (item.id === callup.id ? updated : item)));
     await saveCallups([updated, ...sentCallups.filter((item) => item.id !== updated.id)]);
@@ -654,6 +670,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 

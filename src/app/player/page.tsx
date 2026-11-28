@@ -567,21 +567,53 @@ export default function PlayerPage() {
             );
           })()}
 
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-white">حالة الاشتراك</div>
-              <p className="text-[11px] text-slate-400">
-                كود اللاعب: {player.accessCode || player.id} • اشتراك شهري (100 ريال / شهر) • ساري حتى {player.subscriptionEnd || "2027-01-01"}
-              </p>
-            </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              {player.subscriptionStatus === "ACTIVE"
-                ? "ساري"
-                : player.subscriptionStatus === "EXPIRING"
-                ? "قارب على الانتهاء"
-                : "منتهي"}
-            </span>
-          </div>
+          {(() => {
+            const rawEnd = String(player.subscriptionEnd || "2027-01-01").trim();
+            const parsedEnd = Date.parse(rawEnd);
+            const subDaysLeft = Number.isNaN(parsedEnd)
+              ? null
+              : Math.ceil((parsedEnd - Date.now()) / 86400000);
+            const isExpiredSub =
+              player.subscriptionStatus === "EXPIRED" ||
+              (typeof subDaysLeft === "number" && subDaysLeft <= 0);
+            const isExpiringSub =
+              !isExpiredSub &&
+              (player.subscriptionStatus === "EXPIRING" ||
+                (typeof subDaysLeft === "number" && subDaysLeft <= 7));
+            const badgeText = isExpiredSub
+              ? "منتهي"
+              : isExpiringSub
+              ? "قارب على الانتهاء"
+              : "ساري";
+            const badgeClass = isExpiredSub
+              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+              : isExpiringSub
+              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+              : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+            return (
+              <div className="pt-3 border-t border-slate-800 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-white">حالة الاشتراك</div>
+                    <p className="text-[11px] text-slate-400">
+                      كود اللاعب: {player.accessCode || player.id} • اشتراك شهري (100 ريال / شهر) • ينتهي في {rawEnd}
+                      {typeof subDaysLeft === "number" && subDaysLeft > 0 ? ` (${subDaysLeft} يوم متبقي)` : ""}
+                    </p>
+                  </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${badgeClass}`}>
+                    {badgeText}
+                  </span>
+                </div>
+                {(isExpiredSub || isExpiringSub) && (
+                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 font-bold">
+                    {isExpiredSub
+                      ? "تنبيه: انتهت فترة الاشتراك الشهري (100 ريال / شهر)، يرجى التواصل مع الكابتن أو الإدارة للتجديد."
+                      : "تنبيه: اشتراكك الشهري (100 ريال / شهر) قارب على الانتهاء، يرجى التجهيز للتجديد قبل الموعد."}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </section>
       </div>
       <div className="max-w-4xl mx-auto pt-2">
@@ -632,6 +664,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 
