@@ -20,13 +20,19 @@ export default function HomePage() {
   const [installedApp, setInstalledApp] = useState(false);
 
   useEffect(() => {
+    const existing = (window as any).__smaDeferredPrompt;
+    if (existing) {
+      setDeferredPrompt(existing);
+    }
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
+      (window as any).__smaDeferredPrompt = e;
       setDeferredPrompt(e);
     };
     const onAppInstalled = () => {
       setInstalledApp(true);
       setDeferredPrompt(null);
+      (window as any).__smaDeferredPrompt = null;
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
@@ -148,6 +154,18 @@ export default function HomePage() {
           </div>
         </div>
       </header>
+      {installHint && (
+        <div className="max-w-5xl mx-auto mt-3 px-4 py-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-between gap-3">
+          <span>{installHint}</span>
+          <button
+            type="button"
+            onClick={() => setInstallHint("")}
+            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 text-xs"
+          >
+            إغلاق
+          </button>
+        </div>
+      )}
 
       <section className="relative overflow-hidden py-16 md:py-24 px-4">
         <img
@@ -390,6 +408,7 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
 
