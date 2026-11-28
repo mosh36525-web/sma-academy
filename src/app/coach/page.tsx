@@ -325,8 +325,8 @@ export default function CoachPage() {
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
-              {sentCallups.slice(0, 6).map((c) => {
-                const pids = c.selectedPlayerIds ?? c.playerIds ?? [];
+              {[...sentCallups].sort((a, b) => Number(Boolean(a.expired)) - Number(Boolean(b.expired))).slice(0, 6).map((c) => {
+                const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
@@ -557,8 +557,8 @@ export default function CoachPage() {
             <p className="text-xs text-slate-400">لا توجد استدعاءات مرسلة بعد.</p>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
-              {sentCallups.slice(0, 6).map((c) => {
-                const pids = c.selectedPlayerIds ?? c.playerIds ?? [];
+              {[...sentCallups].sort((a, b) => Number(Boolean(a.expired)) - Number(Boolean(b.expired))).slice(0, 6).map((c) => {
+                const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
                 return (
                   <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
@@ -609,6 +609,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 

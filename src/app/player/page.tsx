@@ -27,6 +27,7 @@ export default function PlayerPage() {
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string>("");
+  const [activeAlertBanner, setActiveAlertBanner] = useState<{ title: string; body: string } | null>(null);
   const [nowTick, setNowTick] = useState<number>(0);
   useEffect(() => {
     setNowTick(Date.now());
@@ -411,6 +412,22 @@ export default function PlayerPage() {
             <h2>استدعاء المباريات والاشتراك</h2>
           </div>
 
+          {activeAlertBanner && (
+            <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-100 flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="text-xs font-extrabold text-amber-300">{activeAlertBanner.title}</div>
+                <div className="text-[11px] text-amber-100/90">{activeAlertBanner.body}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveAlertBanner(null)}
+                className="px-2 py-0.5 rounded-lg bg-slate-900/60 hover:bg-slate-900 text-[11px] text-slate-300 font-bold"
+              >
+                إغلاق
+              </button>
+            </div>
+          )}
+
           {(() => {
             const myResponse =
               (latestCallup ? (latestCallup.responses?.[player.id] || "") : "") ||
@@ -570,6 +587,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 
