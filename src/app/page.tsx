@@ -62,7 +62,7 @@ export default function HomePage() {
       return;
     }
 
-    setInstallHint("من قائمة المتصفح (⋮ أو المشاركة) اختر: إضافة إلى الشاشة الرئيسية / تثبيت التطبيق");
+    setInstallHint("أندرويد (Chrome): اضغط ⋮ ثم (تثبيت التطبيق / إضافة إلى الشاشة الرئيسية) • آيفون (Safari): اضغط زر المشاركة (مربع بسهم للأعلى) ثم (إضافة إلى الشاشة الرئيسية)");
     setTimeout(() => setInstallHint(""), 5000);
   };
 
@@ -408,6 +408,7 @@ export default function HomePage() {
     </div>
   );
 }
+
 
 
 
