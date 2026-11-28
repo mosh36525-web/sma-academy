@@ -234,7 +234,51 @@ export default function CoachPage() {
     };
   }, [coachUnlocked, players]);
 
-      const handleRenewPlayerSubscription = async (targetPlayer: PlayerRecord) => {
+        const handleExportCallupsCsv = () => {
+    const rows: string[][] = [
+      ["المباراة / المنافس", "التاريخ", "الملعب", "الحالة", "اسم اللاعب", "حالة الرد"],
+    ];
+    for (const c of sentCallups) {
+      const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
+      const resps = c.responses || {};
+      const title = String(c.matchTitle || c.opponent || "استدعاء مباراة");
+      const dateStr = String(c.matchDate || c.matchTime || "");
+      const venueStr = String(c.location || c.venue || "ملعب الأكاديمية");
+      const statusStr = c.expired ? "منتهي" : "نشط";
+      if (pids.length === 0) {
+        rows.push([title, dateStr, venueStr, statusStr, "-", "-"]);
+      } else {
+        for (const pid of pids) {
+          const foundPlayer = players.find((p) => p.id === pid);
+          const pName = foundPlayer ? foundPlayer.name : pid;
+          const rCode = resps[pid] || "PENDING";
+          const rLabel =
+            rCode === "CONFIRMED"
+              ? "مؤكد"
+              : rCode === "APOLOGIZED"
+              ? "معتذر"
+              : "بانتظار الرد";
+          rows.push([title, dateStr, venueStr, statusStr, pName, rLabel]);
+        }
+      }
+    }
+    const csvBody = rows
+      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csvBody], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `sma-callups-roster-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setNotice("تم تصدير كشف الاستدعاءات والردود بصيغة CSV ✓");
+    setTimeout(() => setNotice(""), 3000);
+  };
+
+  const handleRenewPlayerSubscription = async (targetPlayer: PlayerRecord) => {
     const baseMs = Date.parse(String(targetPlayer.subscriptionEnd || ""));
     const startMs = Number.isNaN(baseMs) || baseMs < Date.now() ? Date.now() : baseMs;
     const nextEndDate = new Date(startMs + 30 * 86400000).toISOString().slice(0, 10);
@@ -670,6 +714,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
