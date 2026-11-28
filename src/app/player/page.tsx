@@ -448,170 +448,7 @@ export default function PlayerPage() {
               </div>
             ))}
           </div>
-        </section>
-
-        <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
-          <div className="flex items-center gap-2 text-amber-400 font-bold">
-            <Bell className="w-5 h-5" />
-            <h2>استدعاء المباريات والاشتراك</h2>
-          </div>
-
-          {activeAlertBanner && (
-            <div className="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-100 flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="text-xs font-extrabold text-amber-300">{activeAlertBanner.title}</div>
-                <div className="text-[11px] text-amber-100/90">{activeAlertBanner.body}</div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveAlertBanner(null)}
-                className="px-2 py-0.5 rounded-lg bg-slate-900/60 hover:bg-slate-900 text-[11px] text-slate-300 font-bold"
-              >
-                إغلاق
-              </button>
-            </div>
-          )}
-
-          {(() => {
-            const myResponse =
-              (latestCallup ? (latestCallup.responses?.[player.id] || "") : "") ||
-              (player.matchCallupStatus && player.matchCallupStatus !== "PENDING" ? player.matchCallupStatus : "");
-            const hasResponded = myResponse === "CONFIRMED" || myResponse === "APOLOGIZED";
-
-            if (!latestCallup) {
-              return <p className="text-xs text-slate-400">لا توجد استدعاءات مباريات نشطة حالياً.</p>;
-            }
-
-            if (hasResponded) {
-              return (
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-bold text-emerald-200 flex items-center justify-between gap-2">
-                  <span>
-                    تم تسجيل ردك على استدعاء ({latestCallup.matchTitle || latestCallup.opponent || "مباراة"}):{" "}
-                    {myResponse === "CONFIRMED" ? "تأكيد حضور ✓" : "اعتذار ✗"}
-                  </span>
-                  <span className="text-[11px] text-slate-300">تم إشعار المدرب</span>
-                </div>
-              );
-            }
-
-            const rawDateStr = String(latestCallup.matchDate || "").trim();
-            const rawTimeStr = String(latestCallup.matchTime || latestCallup.gatheringTime || "").trim();
-            const combinedCandidate = rawTimeStr ? `${rawDateStr} ${rawTimeStr}` : rawDateStr;
-            const parsedTarget = Date.parse(combinedCandidate);
-            const hasValidTarget = !Number.isNaN(parsedTarget);
-
-            let countdownText = "";
-            if (hasValidTarget) {
-              const diffMs = parsedTarget - nowTick;
-              if (diffMs > 0) {
-                const totalSec = Math.floor(diffMs / 1000);
-                const days = Math.floor(totalSec / 86400);
-                const hours = Math.floor((totalSec % 86400) / 3600);
-                const mins = Math.floor((totalSec % 3600) / 60);
-                const secs = totalSec % 60;
-                countdownText =
-                  days > 0
-                    ? `متبقي: ${days}ي ${hours}س ${mins}د ${secs}ث`
-                    : `متبقي: ${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-              } else {
-                countdownText = "بدأ موعد المباراة أو انتهى وقتها";
-              }
-            }
-
-            const formattedDateTime = hasValidTarget
-              ? new Intl.DateTimeFormat("ar-SA", {
-                  dateStyle: "medium",
-                  timeStyle: rawTimeStr ? "short" : undefined,
-                  timeZone: "Asia/Riyadh",
-                }).format(new Date(parsedTarget))
-              : `${rawDateStr || "يحدد لاحقاً"}${rawTimeStr ? ` • الساعة ${rawTimeStr}` : ""}`;
-
-            return (
-              <div className="p-4 rounded-xl bg-[#0B1120] border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="font-bold text-white">
-                    {latestCallup.matchTitle || latestCallup.opponent || "استدعاء مباراة"}
-                  </div>
-                  {countdownText && (
-                    <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[11px] font-extrabold tabular-nums">
-                      {countdownText}
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-slate-300 space-y-1">
-                  <div>الموعد: {formattedDateTime}</div>
-                  <div className="text-slate-400">
-                    الملعب: {latestCallup.location || latestCallup.venue || "ملعب الأكاديمية - حي الروابي"}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => handleCallupResponse("CONFIRMED")}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    تأكيد الحضور
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCallupResponse("APOLOGIZED")}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    اعتذار
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
-                    {(() => {
-            const playerHistory = callups.filter((c) =>
-              player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
-            );
-            if (playerHistory.length === 0) return null;
-            return (
-              <div className="pt-3 border-t border-slate-800 space-y-2">
-                <div className="text-xs font-extrabold text-white">سجل المباريات والردود ({playerHistory.length})</div>
-                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
-                  {playerHistory.slice(0, 6).map((item) => {
-                    const rStatus = (item.responses && player ? item.responses[player.id] : "") || "PENDING";
-                    const statusLabel = item.expired
-                      ? "منتهي"
-                      : rStatus === "CONFIRMED"
-                      ? "مؤكد ✓"
-                      : rStatus === "APOLOGIZED"
-                      ? "معتذر ✗"
-                      : "بانتظار الرد";
-                    const statusClass = item.expired
-                      ? "bg-slate-800 text-slate-400 border-slate-700"
-                      : rStatus === "CONFIRMED"
-                      ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                      : rStatus === "APOLOGIZED"
-                      ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                      : "bg-amber-500/15 text-amber-300 border-amber-500/30";
-                    return (
-                      <div
-                        key={item.id}
-                        className="px-3 py-2 rounded-xl bg-[#0B1120] border border-slate-800/90 flex items-center justify-between gap-2 text-[11px]"
-                      >
-                        <div className="truncate">
-                          <span className="font-bold text-white">{item.matchTitle || item.opponent || "مباراة"}</span>
-                          <span className="text-slate-400"> • {item.matchDate || "موعد غير محدد"}</span>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-full border font-bold shrink-0 ${statusClass}`}>
-                          {statusLabel}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {(() => {
+          {player && (() => {
             const rawEnd = String(player.subscriptionEnd || "2027-01-01").trim();
             const parsedEnd = Date.parse(rawEnd);
             const subDaysLeft = Number.isNaN(parsedEnd)
@@ -624,42 +461,41 @@ export default function PlayerPage() {
               !isExpiredSub &&
               (player.subscriptionStatus === "EXPIRING" ||
                 (typeof subDaysLeft === "number" && subDaysLeft <= 7));
-            const badgeText = isExpiredSub
-              ? "منتهي"
-              : isExpiringSub
-              ? "قارب على الانتهاء"
-              : "ساري";
-            const badgeClass = isExpiredSub
-              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
-              : isExpiringSub
-              ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-              : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
+
+            if (!isExpiredSub && !isExpiringSub) return null;
+
             return (
-              <div className="pt-3 border-t border-slate-800 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold text-white">حالة الاشتراك</div>
-                    <p className="text-[11px] text-slate-400">
-                      كود اللاعب: {player.accessCode || player.id} • اشتراك شهري (100 ريال / شهر) • ينتهي في {rawEnd}
-                      {typeof subDaysLeft === "number" && subDaysLeft > 0 ? ` (${subDaysLeft} يوم متبقي)` : ""}
-                    </p>
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${badgeClass}`}>
-                    {badgeText}
-                  </span>
-                </div>
-                {(isExpiredSub || isExpiringSub) && (
-                  <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 font-bold">
+              <div
+                role="alert"
+                aria-label="تنبيه الاشتراك الشهري"
+                className={`mt-3 rounded-2xl border p-4 text-xs font-bold flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
+                  isExpiredSub
+                    ? "bg-rose-500/15 border-rose-500/40 text-rose-200"
+                    : "bg-amber-500/15 border-amber-500/40 text-amber-200"
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="text-sm font-extrabold">
                     {isExpiredSub
-                      ? "تنبيه: انتهت فترة الاشتراك الشهري (100 ريال / شهر)، يرجى التواصل مع الكابتن أو الإدارة للتجديد."
-                      : "تنبيه: اشتراكك الشهري (100 ريال / شهر) قارب على الانتهاء، يرجى التجهيز للتجديد قبل الموعد."}
+                      ? "تنبيه: اشتراكك الشهري منتهي"
+                      : "تنبيه: اشتراكك الشهري قارب على الانتهاء"}
                   </div>
-                )}
+                  <p className="text-xs opacity-90">
+                    تاريخ الانتهاء: <span className="font-extrabold">{rawEnd}</span>
+                    {typeof subDaysLeft === "number" && !isExpiredSub
+                      ? ` — المتبقي ${Math.max(0, subDaysLeft)} يوم`
+                      : ""}
+                    {" • "}
+                    قيمة الاشتراك الشهري: <span className="font-extrabold">100 ريال / شهر</span>. يرجى مراجعة الإدارة للتجديد.
+                  </p>
+                </div>
               </div>
             );
           })()}
         </section>
-      </div>
+
+
+</div>
       <div className="max-w-4xl mx-auto pt-2">
         <div
           onMouseMove={handleCardMouseMove}
@@ -708,6 +544,13 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+
+
+
+
+
+
 
 
 
