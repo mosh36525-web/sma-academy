@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import {
   Award,
   Bell,
-  QrCode,
   ArrowRight,
   CheckCircle2,
   XCircle,
@@ -19,8 +18,11 @@ import {
 
 export default function PlayerPage() {
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
-  const [selectedId, setSelectedId] = useState<string>("p1");
+  const [selectedId, setSelectedId] = useState<string>("");
   const [callups, setCallups] = useState<MatchCallup[]>([]);
+  const [codeInput, setCodeInput] = useState<string>("");
+  const [unlocked, setUnlocked] = useState<boolean>(false);
+  const [codeError, setCodeError] = useState<string>("");
 
   useEffect(() => {
     let active = true;
@@ -31,15 +33,59 @@ export default function PlayerPage() {
       ]);
       if (!active) return;
       setPlayers(loaded);
-      if (loaded[0]) setSelectedId(loaded[0].id);
       setCallups(loadedCallups);
+
+      const savedCode =
+        typeof window !== "undefined"
+          ? (localStorage.getItem("sma_player_code") || "").trim().toUpperCase()
+          : "";
+      if (savedCode) {
+        setCodeInput(savedCode);
+        const match = loaded.find(
+          (p) => (p.accessCode || "").trim().toUpperCase() === savedCode
+        );
+        if (match) {
+          setSelectedId(match.id);
+          setUnlocked(true);
+        }
+      }
     })();
     return () => {
       active = false;
     };
   }, []);
 
-  const player = players.find((p) => p.id === selectedId) || players[0];
+  const handleCodeLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = codeInput.trim().toUpperCase();
+    if (!clean) {
+      setCodeError("من فضلك أدخل كود اللاعب.");
+      return;
+    }
+    const match = players.find(
+      (p) => (p.accessCode || "").trim().toUpperCase() === clean
+    );
+    if (!match) {
+      setCodeError("الكود غير صحيح، تأكد من الكود مع إدارة الأكاديمية.");
+      return;
+    }
+    setCodeError("");
+    setSelectedId(match.id);
+    setUnlocked(true);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sma_player_code", clean);
+    }
+  };
+
+  const handleLogoutCode = () => {
+    setUnlocked(false);
+    setCodeError("");
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("sma_player_code");
+    }
+  };
+
+  const player = players.find((p) => p.id === selectedId);
   const latestCallup = callups.find((c) =>
     player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false
   );
@@ -53,176 +99,187 @@ export default function PlayerPage() {
     savePlayers(updated);
   };
 
-  if (!player) {
+  if (!unlocked || !player) {
     return (
-      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-8">
-        جاري تحميل بيانات اللاعب...
+      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-xl font-black text-white">دخول اللاعب • أكاديمية المدينة</h1>
+              <p className="text-xs text-slate-400 mt-1">أدخل كودك الخاص لعرض صورتك وتقييماتك</p>
+            </div>
+            <a
+              href="/"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold transition"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              الرئيسية
+            </a>
+          </div>
+
+          <form onSubmit={handleCodeLogin} className="space-y-3">
+            <input
+              type="text"
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value)}
+              placeholder="مثال: SMA-1234"
+              className="w-full px-4 py-3 rounded-xl bg-[#0B1120] border border-slate-700 text-white font-bold tracking-wider focus:outline-none focus:border-emerald-400"
+            />
+            {codeError && (
+              <p className="text-xs text-red-400 font-bold">{codeError}</p>
+            )}
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition"
+            >
+              عرض ملفي وتقييماتي
+            </button>
+          </form>
+        </div>
       </div>
     );
   }
 
+  const skillItems = [
+    { label: "التمريرات", val: player.skills?.passing ?? 80 },
+    { label: "التسديد", val: player.skills?.shooting ?? 78 },
+    { label: "المراوغة", val: player.skills?.dribbling ?? 82 },
+    { label: "السرعة", val: player.skills?.pace ?? 81 },
+    { label: "الدفاع", val: player.skills?.defense ?? 77 },
+    { label: "التكتيك", val: player.skills?.tactics ?? 79 },
+    { label: "الانضباط", val: player.skills?.discipline ?? 85 },
+  ];
+
   return (
-    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-8">
+    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-6">
       <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-white">بطاقة اللاعب • أكاديمية المدينة</h1>
           <p className="text-xs text-slate-400">متابعة المستوى، المهارات، الإنجازات، واستدعاء المباريات</p>
         </div>
-        <a
-          href="/"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
-        >
-          <ArrowRight className="w-4 h-4" />
-          الرئيسية
-        </a>
-      </div>
-
-      {/* اختيار لاعب للتجربة */}
-      <div className="max-w-5xl mx-auto flex flex-wrap gap-2">
-        {players.map((p) => (
+        <div className="flex items-center gap-2">
           <button
-            key={p.id}
             type="button"
-            onClick={() => setSelectedId(p.id)}
-            className={`px-4 py-2 rounded-xl text-xs font-bold border transition ${
-              p.id === player.id
-                ? "bg-amber-500 text-slate-950 border-amber-400"
-                : "bg-[#111827] text-slate-300 border-slate-800"
-            }`}
+            onClick={handleLogoutCode}
+            className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition"
           >
-            {p.name} (#{p.number})
+            تغيير الكود ({player.accessCode || player.id})
           </button>
-        ))}
+          <a
+            href="/"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
+          >
+            <ArrowRight className="w-4 h-4" />
+            الرئيسية
+          </a>
+        </div>
       </div>
 
-      {/* تنبيه استدعاء المباراة */}
-      {latestCallup && (
-        <div className="max-w-5xl mx-auto bg-gradient-to-l from-[#7F1D1D] to-[#2A080C] border border-red-500/50 rounded-2xl p-5 space-y-3 shadow-xl">
-          <div className="flex items-center gap-2 text-amber-300 font-black text-sm">
-            <Bell className="w-5 h-5" />
-            <span>إشعار استدعاء رسمي لمباراة أمام {latestCallup.opponent}</span>
-          </div>
-          <p className="text-sm text-white">{latestCallup.message}</p>
-          <p className="text-xs text-slate-200">
-            الملعب: {latestCallup.venue} • التجمع: {latestCallup.gatheringTime} • المباراة:{" "}
-            {latestCallup.matchTime}
-          </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => handleCallupResponse("CONFIRMED")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              تأكيد الحضور
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCallupResponse("APOLOGIZED")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-red-300 border border-red-500/40 text-xs font-bold"
-            >
-              <XCircle className="w-4 h-4" />
-              اعتذار عن المباراة
-            </button>
-            {player.matchCallupStatus && (
-              <span className="text-xs font-bold text-amber-300">
-                الحالة الحالية:{" "}
-                {player.matchCallupStatus === "CONFIRMED"
-                  ? "مؤكد الحضور ✓"
-                  : player.matchCallupStatus === "APOLOGIZED"
-                  ? "معتذر"
-                  : "بانتظار الرد"}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* بطاقة اللاعب والمهارات */}
-      <div className="max-w-5xl mx-auto grid md:grid-cols-3 gap-6">
-        <div className="bg-gradient-to-b from-[#2A080C] via-[#111827] to-[#0B1120] border border-amber-500/40 rounded-3xl p-6 flex flex-col justify-between space-y-6 shadow-2xl">
-          <div className="flex items-start justify-between">
-            <div>
-              <p className="text-4xl font-black text-amber-400">{player.overallRating}</p>
-              <p className="text-xs text-slate-400 font-bold mt-1">{player.position}</p>
-              <p className="text-xs text-red-300 font-bold">#{player.number}</p>
-            </div>
+      <div className="max-w-5xl mx-auto bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          {player.avatarUrl ? (
             <img
-              src="/logo.png"
-              alt="S.M.A"
-              className="w-14 h-14 object-contain bg-white/5 rounded-xl p-1.5"
+              src={player.avatarUrl}
+              alt={player.name}
+              className="w-20 h-20 rounded-2xl object-cover border-2 border-emerald-400/60"
             />
-          </div>
-
+          ) : (
+            <div className="w-20 h-20 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl font-black text-emerald-400">
+              {player.name.slice(0, 1)}
+            </div>
+          )}
           <div className="space-y-1">
-            <h2 className="text-2xl font-black text-white">{player.name}</h2>
-            <p className="text-xs text-slate-400">الفئة: {player.ageGroup}</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 pt-4 border-t border-slate-800 text-center">
-            <div className="bg-[#0B1120]/80 rounded-xl p-2.5">
-              <p className="text-lg font-black text-emerald-400">{player.attendanceRate}%</p>
-              <p className="text-[11px] text-slate-400">نسبة الحضور</p>
-            </div>
-            <div className="bg-[#0B1120]/80 rounded-xl p-2.5">
-              <p className="text-lg font-black text-amber-400">{player.commitmentScore}%</p>
-              <p className="text-[11px] text-slate-400">الالتزام</p>
-            </div>
+            <h2 className="text-xl font-black text-white">{player.name}</h2>
+            <p className="text-xs text-slate-300">
+              السن / الفئة: <span className="font-bold text-white">{player.ageGroup}</span> • المركز:{" "}
+              <span className="font-bold text-emerald-300">{player.position}</span>
+            </p>
+            <p className="text-xs text-slate-400">
+              المدرب: <span className="font-bold text-slate-200">{player.coachName || "مدرب الأكاديمية"}</span>
+            </p>
           </div>
         </div>
 
-        <div className="md:col-span-2 bg-[#111827] border border-slate-800 rounded-3xl p-6 space-y-6">
-          <h3 className="text-lg font-extrabold text-white">توزيع المهارات والشارات</h3>
+        <div className="flex items-center gap-3">
+          <div className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-800 text-center">
+            <div className="text-[11px] text-slate-400">التقييم العام</div>
+            <div className="text-xl font-black text-amber-400">{player.overallRating ?? 8.0}</div>
+          </div>
+          <div className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-800 text-center">
+            <div className="text-[11px] text-slate-400">نسبة الحضور</div>
+            <div className="text-xl font-black text-emerald-400">{player.attendanceRate ?? 100}%</div>
+          </div>
+        </div>
+      </div>
 
+      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-emerald-400 font-bold">
+            <Award className="w-5 h-5" />
+            <h2>تقييمات المهارات والانضباط</h2>
+          </div>
           <div className="space-y-3">
-            {[
-              { label: "السرعة واللياقة", val: player.skills?.pace ?? 80 },
-              { label: "التمرير وبناء اللعب", val: player.skills?.passing ?? 80 },
-              { label: "التسديد والإنهاء", val: player.skills?.shooting ?? 80 },
-              { label: "الالتزام التكتيكي", val: player.skills?.tactics ?? 80 },
-              { label: "الانضباط والروح الرياضية", val: player.skills?.discipline ?? 85 },
-            ].map((s) => (
-              <div key={s.label} className="space-y-1">
+            {skillItems.map((item) => (
+              <div key={item.label} className="space-y-1">
                 <div className="flex justify-between text-xs font-bold">
-                  <span className="text-slate-300">{s.label}</span>
-                  <span className="text-amber-400">{s.val}/100</span>
+                  <span className="text-slate-200">{item.label}</span>
+                  <span className="text-emerald-300">{item.val}/100</span>
                 </div>
-                <div className="w-full h-2.5 bg-[#0B1120] rounded-full overflow-hidden">
+                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-l from-amber-400 to-[#991B1B] rounded-full"
-                    style={{ width: `${s.val}%` }}
+                    className="h-full bg-emerald-400 rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, item.val))}%` }}
                   />
                 </div>
               </div>
             ))}
           </div>
+        </section>
 
-          <div className="space-y-2 pt-2">
-            <p className="text-xs font-bold text-slate-400 flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-400" />
-              أوسمة وشارات الإنجاز:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {(player.badges ?? []).map((b) => (
-                <span
-                  key={b}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold"
-                >
-                  🏅 {b}
-                </span>
-              ))}
-            </div>
+        <section className="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-amber-400 font-bold">
+            <Bell className="w-5 h-5" />
+            <h2>استدعاء المباريات والاشتراك</h2>
           </div>
 
-          <div className="flex items-center justify-between bg-[#0B1120] border border-slate-800 rounded-2xl p-4">
-            <div className="flex items-center gap-3">
-              <QrCode className="w-10 h-10 text-amber-400" />
-              <div>
-                <p className="text-xs font-bold text-white">البطاقة الرقمية للاعب (QR)</p>
-                <p className="text-[11px] text-slate-400">
-                  كود اللاعب: SMA-{player.id.toUpperCase()} • اشتراك حتى {player.subscriptionEnd}
-                </p>
+          {latestCallup ? (
+            <div className="p-4 rounded-xl bg-[#0B1120] border border-slate-800 space-y-3">
+              <div className="font-bold text-white">
+                {latestCallup.matchTitle || latestCallup.opponent || "استدعاء مباراة"}
               </div>
+              <div className="text-xs text-slate-400">
+                الموعد: {latestCallup.matchDate || latestCallup.matchTime || "يحدد لاحقاً"} • الملعب:{" "}
+                {latestCallup.location || latestCallup.venue || "ملعب الأكاديمية"}
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleCallupResponse("CONFIRMED")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  تأكيد الحضور
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCallupResponse("APOLOGIZED")}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs font-bold transition"
+                >
+                  <XCircle className="w-4 h-4" />
+                  اعتذار
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">لا توجد استدعاءات مباريات نشطة حالياً.</p>
+          )}
+
+          <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
+            <div>
+              <div className="text-xs font-bold text-white">حالة الاشتراك</div>
+              <p className="text-[11px] text-slate-400">
+                كود اللاعب: {player.accessCode || player.id} • اشتراك حتى {player.subscriptionEnd || "2027-01-01"}
+              </p>
             </div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
               {player.subscriptionStatus === "ACTIVE"
@@ -232,10 +289,8 @@ export default function PlayerPage() {
                 : "منتهي"}
             </span>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
 }
-
-

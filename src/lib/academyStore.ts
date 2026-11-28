@@ -18,6 +18,9 @@ export interface PlayerRecord {
   number?: number;
   ageGroup: string;
   position: string;
+  coachName?: string;
+  avatarUrl?: string;
+  accessCode?: string;
   phone?: string;
   subscriptionStatus: SubscriptionStatus;
   subscriptionUntil?: string;
@@ -506,4 +509,5 @@ export async function fetchTrialRequests(): Promise<TrialRequest[]> {
 }
 
 export const loadTrialRequests = fetchTrialRequests;
+
 

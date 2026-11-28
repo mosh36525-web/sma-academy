@@ -85,5 +85,11 @@ export async function initDatabase() {
     ON CONFLICT (email) DO NOTHING;
   `);
 
+  await pool.query(`
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS access_code TEXT DEFAULT '';
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS avatar_url TEXT DEFAULT '';
+    ALTER TABLE players ADD COLUMN IF NOT EXISTS coach_name TEXT DEFAULT '';
+  `);
   initialized = true;
 }
+

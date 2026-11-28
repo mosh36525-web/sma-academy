@@ -27,6 +27,10 @@ export async function POST(req: Request) {
     const physicalRating = Number(body.physical_rating ?? body.physicalRating ?? 8.0);
     const disciplineRating = Number(body.discipline_rating ?? body.disciplineRating ?? 8.5);
     const coachNotes = String(body.coach_notes ?? body.coachNotes ?? "");
+    const coachName = String(body.coach_name ?? body.coachName ?? "").trim();
+    const avatarUrl = String(body.avatar_url ?? body.avatarUrl ?? "").trim();
+    const rawCode = String(body.access_code ?? body.accessCode ?? "").trim().toUpperCase();
+    const accessCode = rawCode || `SMA-${Math.floor(1000 + Math.random() * 9000)}`;
 
     if (!name) {
       return NextResponse.json({ ok: false, error: "اسم اللاعب مطلوب" }, { status: 400 });
@@ -35,8 +39,7 @@ export async function POST(req: Request) {
     const { rows } = await pool.query(
       `INSERT INTO players (
         id, name, age_group, position, phone, subscription_status, subscription_until,
-        attendance_rate, technical_rating, physical_rating, discipline_rating, coach_notes, updated_at
-      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
+        attendance_rate, technical_rating, physical_rating, discipline_rating, coach_notes, coach_name, avatar_url, access_code, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         age_group = EXCLUDED.age_group,
@@ -48,7 +51,7 @@ export async function POST(req: Request) {
         technical_rating = EXCLUDED.technical_rating,
         physical_rating = EXCLUDED.physical_rating,
         discipline_rating = EXCLUDED.discipline_rating,
-        coach_notes = EXCLUDED.coach_notes,
+        coach_notes = EXCLUDED.coach_notes, coach_name = EXCLUDED.coach_name, avatar_url = EXCLUDED.avatar_url, access_code = COALESCE(NULLIF(players.access_code, ''), EXCLUDED.access_code),
         updated_at = NOW()
       RETURNING *`,
       [
@@ -77,3 +80,4 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }
 }
+
