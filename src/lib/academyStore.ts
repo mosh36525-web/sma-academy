@@ -516,3 +516,80 @@ export const loadTrialRequests = fetchTrialRequests;
 
 
 
+
+export interface CoachRecord {
+  id: string;
+  name: string;
+  specialty: string;
+  ageGroup: string;
+  phone: string;
+  accessCode: string;
+  createdAt?: string;
+}
+
+const COACHES_LOCAL_KEY = "sma_coaches_v1";
+
+function mapDbCoach(row: any): CoachRecord {
+  return {
+    id: String(row.id ?? `c_${Date.now()}`),
+    name: String(row.name ?? ""),
+    specialty: String(row.specialty ?? "مدرب عام"),
+    ageGroup: String(row.age_group ?? row.ageGroup ?? "جميع الفئات"),
+    phone: String(row.phone ?? ""),
+    accessCode: String(row.access_code ?? row.accessCode ?? "").trim().toUpperCase(),
+    createdAt: String(row.created_at ?? row.createdAt ?? ""),
+  };
+}
+
+export async function fetchCoaches(): Promise<CoachRecord[]> {
+  const local = readLocal<CoachRecord[]>(COACHES_LOCAL_KEY, []);
+  try {
+    const res = await fetch("/api/coaches", { cache: "no-store" });
+    const data = await res.json();
+    if (res.ok && data.ok && Array.isArray(data.coaches)) {
+      const mapped = data.coaches.map(mapDbCoach);
+      writeLocal(COACHES_LOCAL_KEY, mapped);
+      return mapped;
+    }
+  } catch {
+    // fallback
+  }
+  return local;
+}
+
+export const loadCoaches = fetchCoaches;
+
+export async function saveCoach(coach: CoachRecord): Promise<CoachRecord> {
+  const normalized = mapDbCoach(coach);
+  const current = readLocal<CoachRecord[]>(COACHES_LOCAL_KEY, []);
+  const nextLocal = [normalized, ...current.filter((c) => c.id !== normalized.id)];
+  writeLocal(COACHES_LOCAL_KEY, nextLocal);
+  try {
+    const res = await fetch("/api/coaches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(normalized),
+    });
+    const data = await res.json();
+    if (res.ok && data.ok && data.coach) {
+      const saved = mapDbCoach(data.coach);
+      const updated = [saved, ...nextLocal.filter((c) => c.id !== saved.id)];
+      writeLocal(COACHES_LOCAL_KEY, updated);
+      return saved;
+    }
+  } catch {
+    // fallback
+  }
+  return normalized;
+}
+
+export async function deleteCoach(id: string): Promise<void> {
+  const current = readLocal<CoachRecord[]>(COACHES_LOCAL_KEY, []);
+  writeLocal(COACHES_LOCAL_KEY, current.filter((c) => c.id !== id));
+  try {
+    await fetch(`/api/coaches?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+  } catch {
+    // ignore
+  }
+}
+

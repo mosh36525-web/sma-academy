@@ -21,6 +21,10 @@ import {
   saveAdmins,
   saveGallery,
   savePlayers,
+  CoachRecord,
+  loadCoaches,
+  saveCoach,
+  deleteCoach,
   setSavedAdminEmail,
 } from "@/lib/academyStore";
 import { SUPER_ADMIN_EMAIL, isSuperAdmin } from "@/config/admins";
@@ -45,6 +49,10 @@ export default function AdminPage() {
   const [playerAccessCode, setPlayerAccessCode] = useState("");
   const [playerSubEnd, setPlayerSubEnd] = useState("2027-06-30");
   const [lastCreatedCode, setLastCreatedCode] = useState("");
+  const [memberRole, setMemberRole] = useState<"PLAYER" | "COACH">("PLAYER");
+  const [coachSpecialty, setCoachSpecialty] = useState("مدرب عام");
+  const [coachesList, setCoachesList] = useState<CoachRecord[]>([]);
+  const [notice, setNotice] = useState("");
 
   const [imgTitle, setImgTitle] = useState("");
   const [imgTag, setImgTag] = useState("تدريبات");
@@ -61,6 +69,7 @@ export default function AdminPage() {
         loadAdmins(),
         loadGallery(),
         loadPlayers(),
+        loadCoaches(),
       ]);
       if (!active) return;
       setAdmins(loadedAdmins);
@@ -96,6 +105,24 @@ export default function AdminPage() {
       return;
     }
 
+        if (memberRole === "COACH") {
+      const coachCode = (playerAccessCode.trim() || `COACH-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
+      const createdCoach: CoachRecord = await saveCoach({
+        id: `c_${Date.now()}`,
+        name: cleanName,
+        specialty: coachSpecialty.trim() || "مدرب عام",
+        ageGroup: playerAgeGroup.trim() || "جميع الفئات",
+        phone: playerPhone.trim(),
+        accessCode: coachCode,
+      });
+      setCoachesList((prev) => [createdCoach, ...prev.filter((c) => c.id !== createdCoach.id)]);
+      setLastCreatedCode(createdCoach.accessCode);
+      setPlayerName("");
+      setPlayerPhone("");
+      setPlayerAccessCode("");
+      setNotice(`تم تسجيل المدرب ${cleanName} وإصدار الكود ${createdCoach.accessCode} ✓`);
+      return;
+    }
     const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
     const numParsed = Number(playerNumber);
     const newPlayer: PlayerRecord = {
@@ -260,6 +287,24 @@ export default function AdminPage() {
       return;
     }
 
+        if (memberRole === "COACH") {
+      const coachCode = (playerAccessCode.trim() || `COACH-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
+      const createdCoach: CoachRecord = await saveCoach({
+        id: `c_${Date.now()}`,
+        name: cleanName,
+        specialty: coachSpecialty.trim() || "مدرب عام",
+        ageGroup: playerAgeGroup.trim() || "جميع الفئات",
+        phone: playerPhone.trim(),
+        accessCode: coachCode,
+      });
+      setCoachesList((prev) => [createdCoach, ...prev.filter((c) => c.id !== createdCoach.id)]);
+      setLastCreatedCode(createdCoach.accessCode);
+      setPlayerName("");
+      setPlayerPhone("");
+      setPlayerAccessCode("");
+      setNotice(`تم تسجيل المدرب ${cleanName} وإصدار الكود ${createdCoach.accessCode} ✓`);
+      return;
+    }
     const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
     const numParsed = Number(playerNumber);
     const newPlayer: PlayerRecord = {
@@ -378,11 +423,36 @@ export default function AdminPage() {
           </p>
         </div>
       ) : (
-        <div className="max-w-6xl mx-auto space-y-10"><section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
+        <div className="max-w-6xl mx-auto space-y-10">          {notice && (
+            <div className="px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+              {notice}
+            </div>
+          )}
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-emerald-400" />
                 <h2 className="text-base font-extrabold text-white">إضافة لاعب جديد وإصدار كود الدخول</h2>
+                          <div className="flex items-center gap-2 bg-[#0B1120] p-1.5 rounded-xl border border-slate-800 w-fit">
+              <button
+                type="button"
+                onClick={() => setMemberRole("PLAYER")}
+                className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  memberRole === "PLAYER" ? "bg-emerald-600 text-white" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                تسجيل لاعب جديد
+              </button>
+              <button
+                type="button"
+                onClick={() => setMemberRole("COACH")}
+                className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                  memberRole === "COACH" ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                تسجيل مدرب جديد
+              </button>
+            </div>
               </div>
               {lastCreatedCode && (
                 <div className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
@@ -392,6 +462,15 @@ export default function AdminPage() {
             </div>
 
             <form onSubmit={handleAddPlayer} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            {memberRole === "COACH" && (
+                <input
+                  type="text"
+                  value={coachSpecialty}
+                  onChange={(e) => setCoachSpecialty(e.target.value)}
+                  placeholder="تخصص المدرب (مثال: لياقة / حراس / فني)"
+                  className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-amber-500/40 text-sm text-white focus:outline-none focus:border-amber-400"
+                />
+              )}
               <input
                 type="text"
                 value={playerName}
@@ -483,7 +562,36 @@ export default function AdminPage() {
             </form>
           </section>
 
-<section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+            <h2 className="text-base font-extrabold text-white">المدربون المسجلون وأكواد الدخول</h2>
+            {coachesList.length === 0 ? (
+              <p className="text-xs text-slate-400">لا يوجد مدربون مسجلون بعد.</p>
+            ) : (
+              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {coachesList.map((c) => (
+                  <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-white">{c.name}</p>
+                      <p className="text-xs text-slate-400">{c.specialty} • {c.ageGroup}</p>
+                      <p className="text-xs font-mono text-amber-400 mt-1">الكود: {c.accessCode}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deleteCoach(c.id);
+                        setCoachesList((prev) => prev.filter((item) => item.id !== c.id));
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-xs font-bold"
+                    >
+                      حذف
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-emerald-400" />
               متابعة اشتراكات اللاعبين (اضغط على الحالة لتبديلها)
@@ -544,6 +652,24 @@ export default function AdminPage() {
       return;
     }
 
+        if (memberRole === "COACH") {
+      const coachCode = (playerAccessCode.trim() || `COACH-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase();
+      const createdCoach: CoachRecord = await saveCoach({
+        id: `c_${Date.now()}`,
+        name: cleanName,
+        specialty: coachSpecialty.trim() || "مدرب عام",
+        ageGroup: playerAgeGroup.trim() || "جميع الفئات",
+        phone: playerPhone.trim(),
+        accessCode: coachCode,
+      });
+      setCoachesList((prev) => [createdCoach, ...prev.filter((c) => c.id !== createdCoach.id)]);
+      setLastCreatedCode(createdCoach.accessCode);
+      setPlayerName("");
+      setPlayerPhone("");
+      setPlayerAccessCode("");
+      setNotice(`تم تسجيل المدرب ${cleanName} وإصدار الكود ${createdCoach.accessCode} ✓`);
+      return;
+    }
     const code = (playerAccessCode.trim() || generatePlayerCode()).toUpperCase();
     const numParsed = Number(playerNumber);
     const newPlayer: PlayerRecord = {
@@ -627,6 +753,9 @@ export default function AdminPage() {
     </div>
   );
 }
+
+
+
 
 
 

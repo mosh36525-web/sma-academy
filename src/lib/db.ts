@@ -55,6 +55,16 @@ export async function initDatabase() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS coaches (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      specialty TEXT DEFAULT 'مدرب عام',
+      age_group TEXT DEFAULT 'جميع الفئات',
+      phone TEXT DEFAULT '',
+      access_code TEXT UNIQUE NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS admins (
       email TEXT PRIMARY KEY,
       role TEXT NOT NULL DEFAULT 'ADMIN',
@@ -92,4 +102,5 @@ export async function initDatabase() {
   `);
   initialized = true;
 }
+
 

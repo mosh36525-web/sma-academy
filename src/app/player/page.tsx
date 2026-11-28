@@ -23,6 +23,7 @@ export default function PlayerPage() {
   const [codeInput, setCodeInput] = useState<string>("");
   const [unlocked, setUnlocked] = useState<boolean>(false);
   const [codeError, setCodeError] = useState<string>("");
+  const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string>("");
   const [tilt, setTilt] = useState<{ rx: number; ry: number }>({ rx: 0, ry: 0 });
@@ -77,7 +78,7 @@ export default function PlayerPage() {
     setSelectedId(match.id);
     setUnlocked(true);
     if (typeof window !== "undefined") {
-      localStorage.setItem("sma_player_code", clean);
+      if (rememberMe) { localStorage.setItem("sma_player_code", clean); } else { localStorage.removeItem("sma_player_code"); }
     }
   };
 
@@ -165,6 +166,15 @@ export default function PlayerPage() {
               placeholder="مثال: SMA-1234"
               className="w-full px-4 py-3 rounded-xl bg-[#0B1120] border border-slate-700 text-white font-bold tracking-wider focus:outline-none focus:border-emerald-400"
             />
+              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
+                />
+                <span>تذكرني (عدم طلب الكود في كل مرة)</span>
+              </label>
             {codeError && (
               <p className="text-xs text-red-400 font-bold">{codeError}</p>
             )}
@@ -379,4 +389,5 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 

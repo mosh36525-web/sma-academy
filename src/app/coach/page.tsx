@@ -8,11 +8,15 @@ import {
   Award,
   ArrowRight,
   CheckCircle2,
+  KeyRound,
+  LogOut,
 } from "lucide-react";
 import {
+  CoachRecord,
   MatchCallup,
   PlayerRecord,
   loadCallups,
+  loadCoaches,
   loadPlayers,
   saveCallups,
   savePlayers,
@@ -20,7 +24,14 @@ import {
 
 export default function CoachPage() {
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
+  const [coaches, setCoaches] = useState<CoachRecord[]>([]);
   const [callups, setCallups] = useState<MatchCallup[]>([]);
+  const [coachCodeInput, setCoachCodeInput] = useState("");
+  const [coachUnlocked, setCoachUnlocked] = useState(false);
+  const [coachError, setCoachError] = useState("");
+  const [rememberCoach, setRememberCoach] = useState(true);
+  const [activeCoach, setActiveCoach] = useState<CoachRecord | null>(null);
+
   const [mode, setMode] = useState<"TRAINING" | "MATCH">("TRAINING");
   const [scores, setScores] = useState<Record<string, number>>({});
   const [attendance, setAttendance] = useState<Record<string, boolean>>({});
@@ -38,366 +49,363 @@ export default function CoachPage() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [loaded, loadedCallups] = await Promise.all([
+      const [loaded, loadedCallups, loadedCoaches] = await Promise.all([
         loadPlayers(),
         loadCallups(),
+        loadCoaches(),
       ]);
       if (!active) return;
       setPlayers(loaded);
       setCallups(loadedCallups);
+      setCoaches(loadedCoaches);
+
       const initScores: Record<string, number> = {};
       const initAtt: Record<string, boolean> = {};
       loaded.forEach((p) => {
-        initScores[p.id] = 8;
+        initScores[p.id] = p.overallRating || 0;
         initAtt[p.id] = true;
       });
       setScores(initScores);
       setAttendance(initAtt);
+
+      const savedCode =
+        typeof window !== "undefined"
+          ? (localStorage.getItem("sma_coach_code") || "").trim().toUpperCase()
+          : "";
+      if (savedCode) {
+        setCoachCodeInput(savedCode);
+        const found = loadedCoaches.find(
+          (c) => (c.accessCode || "").trim().toUpperCase() === savedCode
+        );
+        if (found) {
+          setActiveCoach(found);
+          setCoachUnlocked(true);
+        }
+      }
     })();
     return () => {
       active = false;
     };
   }, []);
 
+  const handleCoachLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = coachCodeInput.trim().toUpperCase();
+    if (!clean) {
+      setCoachError("من فضلك أدخل كود المدرب.");
+      return;
+    }
+    const found = coaches.find(
+      (c) => (c.accessCode || "").trim().toUpperCase() === clean
+    );
+    if (!found) {
+      setCoachError("كود المدرب غير صحيح أو غير مسجل في الإدارة.");
+      return;
+    }
+    setCoachError("");
+    setActiveCoach(found);
+    setCoachUnlocked(true);
+    if (typeof window !== "undefined") {
+      if (rememberCoach) {
+        localStorage.setItem("sma_coach_code", clean);
+      } else {
+        localStorage.removeItem("sma_coach_code");
+      }
+    }
+  };
+
+  const handleCoachLogout = () => {
+    setCoachUnlocked(false);
+    setActiveCoach(null);
+    setCoachError("");
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("sma_coach_code");
+    }
+  };
+
   const handleSaveSession = () => {
     const updated = players.map((p) => {
       const isPresent = attendance[p.id] ?? true;
-      const ratingVal = scores[p.id] ?? 8;
+      const ratingVal = scores[p.id] ?? 0;
+      const prevAttendance = Number(p.attendanceRate ?? 0);
       const nextAttendance = isPresent
-        ? Math.min(100, p.attendanceRate + 1)
-        : Math.max(0, p.attendanceRate - 3);
-
-      const nextTraining =
-        mode === "TRAINING" && isPresent
-          ? [...(p.trainingRatings ?? []), ratingVal]
-          : (p.trainingRatings ?? []);
-      const nextMatch =
-        mode === "MATCH" && isPresent
-          ? [...(p.matchRatings ?? []), ratingVal]
-          : (p.matchRatings ?? []);
-
-      const allVals = [...(nextTraining ?? []), ...(nextMatch ?? [])];
-      const avg =
-        allVals.length > 0
-          ? Number((allVals.reduce((a, b) => a + b, 0) / allVals.length).toFixed(1))
-          : p.overallRating;
+        ? Math.min(100, prevAttendance === 0 ? 100 : Math.round((prevAttendance + 100) / 2))
+        : Math.max(0, prevAttendance === 0 ? 0 : prevAttendance - 5);
 
       return {
         ...p,
         attendanceRate: nextAttendance,
-        trainingRatings: nextTraining,
-        matchRatings: nextMatch,
-        overallRating: avg,
+        commitmentScore: nextAttendance,
+        overallRating: ratingVal,
+        technicalRating: ratingVal,
+        coachName: activeCoach?.name || p.coachName || "",
+        updatedAt: new Date().toISOString(),
       };
     });
-
     setPlayers(updated);
     savePlayers(updated);
-    setNotice(
-      mode === "TRAINING"
-        ? "تم حفظ حضور وتقييم التمرين (من 10) وتحديث متوسطات اللاعبين."
-        : "تم حفظ حضور وتقييم المباراة (من 10) وتحديث بطاقات اللاعبين."
-    );
+    setNotice("تم حفظ التقييمات والحضور بنجاح ✓");
+    setTimeout(() => setNotice(""), 3000);
   };
 
-  const toggleSquadPlayer = (id: string) => {
-    setSelectedSquad((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleSendCallup = (e: React.FormEvent) => {
+  const handleCreateCallup = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!opponent.trim() || selectedSquad.length === 0) return;
-
+    if (!opponent.trim() || selectedSquad.length === 0) {
+      setNotice("اختر المنافس ولاعباً واحداً على الأقل لإرسال الاستدعاء.");
+      return;
+    }
     const newCallup: MatchCallup = {
-      id: `m_${Date.now()}`,
+      id: `callup_${Date.now()}`,
+      matchTitle: `مباراة ${opponent.trim()}`,
       opponent: opponent.trim(),
-      venue: venue.trim(),
-      gatheringTime,
+      matchDate: new Date().toISOString().slice(0, 10),
       matchTime,
-      message: callupMessage.trim(),
+      gatheringTime,
+      location: venue,
+      venue,
+      notes: callupMessage,
+      message: callupMessage,
+      playerIds: selectedSquad,
       selectedPlayerIds: selectedSquad,
-      sentAt: new Date().toLocaleString("ar-SA"),
-      matchTitle: opponent.trim(),
-      matchDate: matchTime.trim() || new Date().toISOString().slice(0, 10),
-      location: venue.trim() || "ملعب الأكاديمية - حي الروابي",
-      playerIds: [...selectedSquad],
       responses: {},
     };
-
-    const updatedCallups = [newCallup, ...callups];
-    setCallups(updatedCallups);
-    saveCallups(updatedCallups);
-
-    const updatedPlayers = players.map((p) =>
-      selectedSquad.includes(p.id) ? { ...p, matchCallupStatus: "PENDING" as const } : p
-    );
-    setPlayers(updatedPlayers);
-    savePlayers(updatedPlayers);
-
+    const nextCallups = [newCallup, ...callups];
+    setCallups(nextCallups);
+    saveCallups(nextCallups);
     setOpponent("");
-    setNotice(`تم إرسال استدعاء المباراة وإشعار التنبيه إلى ${selectedSquad.length} لاعب/لاعبين.`);
+    setSelectedSquad([]);
+    setNotice("تم إرسال استدعاء المباراة للاعبين المختارين ✓");
+    setTimeout(() => setNotice(""), 3000);
   };
 
-  const topCommitmentPlayer = [...players].sort(
-    (a, b) => (b.commitmentScore ?? b.attendanceRate ?? 0) - (a.commitmentScore ?? a.attendanceRate ?? 0)
-  )[0];
-  const topAttendancePlayer = [...players].sort(
-    (a, b) => b.attendanceRate - a.attendanceRate
-  )[0];
+  if (!coachUnlocked) {
+    return (
+      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-emerald-400" />
+              <h1 className="text-lg font-black text-white">دخول بوابة المدرب</h1>
+            </div>
+            <a href="/" className="text-xs text-slate-400 hover:text-white inline-flex items-center gap-1">
+              <ArrowRight className="w-3.5 h-3.5" />
+              الرئيسية
+            </a>
+          </div>
+
+          <p className="text-xs text-slate-400 leading-relaxed">
+            أدخل كود المدرب الصادر من الإدارة لفتح تقييم اللاعبين، الحضور، واستدعاء المباريات.
+          </p>
+
+          <form onSubmit={handleCoachLogin} className="space-y-4">
+            <input
+              type="text"
+              value={coachCodeInput}
+              onChange={(e) => setCoachCodeInput(e.target.value)}
+              placeholder="مثال: COACH-1234"
+              className="w-full px-4 py-3 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white font-mono uppercase focus:outline-none focus:border-emerald-400"
+            />
+
+            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberCoach}
+                onChange={(e) => setRememberCoach(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500"
+              />
+              <span>تذكرني (عدم طلب الكود في كل مرة)</span>
+            </label>
+
+            {coachError && (
+              <p className="text-xs text-red-400 font-bold">{coachError}</p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition"
+            >
+              دخول بوابة المدرب
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-8">
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-6">
+      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 bg-[#111827] border border-slate-800 rounded-2xl p-4">
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-white">لوحة المدرب • أكاديمية المدينة</h1>
-          <p className="text-xs text-slate-400">تحضير، تقييم تمرين ومباراة من 10، استدعاء المباريات، وتقرير الشهر</p>
+          <h1 className="text-xl font-black text-white">بوابة المدرب — {activeCoach?.name}</h1>
+          <p className="text-xs text-slate-400">
+            التخصص: {activeCoach?.specialty} • كود: <span className="font-mono text-emerald-400">{activeCoach?.accessCode}</span>
+          </p>
         </div>
-        <a
-          href="/"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
-        >
-          <ArrowRight className="w-4 h-4" />
-          الرئيسية
-        </a>
+        <div className="flex items-center gap-3">
+          <a href="/admin" className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+            لوحة الإدارة
+          </a>
+          <button
+            type="button"
+            onClick={handleCoachLogout}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-xs font-bold"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            خروج
+          </button>
+        </div>
       </div>
 
       {notice && (
-        <div className="max-w-6xl mx-auto bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 px-4 py-3 rounded-xl text-sm font-semibold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{notice}</span>
+        <div className="max-w-6xl mx-auto px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" />
+          {notice}
         </div>
       )}
 
-      {/* تقرير نهاية الشهر */}
-      <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-4">
-        <div className="bg-gradient-to-br from-[#2A080C] to-[#111827] border border-amber-500/30 rounded-2xl p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-amber-400 font-bold">تقرير الشهر • أفضل لاعب في الالتزام</p>
-            <p className="text-xl font-black text-white mt-1">
-              {topCommitmentPlayer ? topCommitmentPlayer.name : "—"}
-            </p>
-            <p className="text-xs text-slate-300 mt-0.5">
-              نسبة الالتزام: {topCommitmentPlayer?.commitmentScore ?? 0}% • التقييم العام:{" "}
-              {topCommitmentPlayer?.overallRating ?? 0}/10
-            </p>
-          </div>
-          <Award className="w-10 h-10 text-amber-400" />
-        </div>
-
-        <div className="bg-gradient-to-br from-[#06281E] to-[#111827] border border-emerald-500/30 rounded-2xl p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-emerald-400 font-bold">تقرير الشهر • أفضل لاعب في الحضور</p>
-            <p className="text-xl font-black text-white mt-1">
-              {topAttendancePlayer ? topAttendancePlayer.name : "—"}
-            </p>
-            <p className="text-xs text-slate-300 mt-0.5">
-              نسبة الحضور: {topAttendancePlayer?.attendanceRate ?? 0}%
-            </p>
-          </div>
-          <ClipboardCheck className="w-10 h-10 text-emerald-400" />
-        </div>
-      </div>
-
-      {/* الحضور والتقييم من 10 */}
-      <section className="max-w-6xl mx-auto bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
-            <Star className="w-5 h-5 text-amber-400" />
-            الحضور والتقييم (من 1 إلى 10)
-          </h2>
-
-          <div className="flex items-center gap-2 bg-[#0B1120] p-1 rounded-xl border border-slate-800">
-            <button
-              type="button"
-              onClick={() => setMode("TRAINING")}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${
-                mode === "TRAINING" ? "bg-[#881337] text-white" : "text-slate-400"
-              }`}
-            >
-              تقييم تمرين
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("MATCH")}
-              className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${
-                mode === "MATCH" ? "bg-amber-500 text-slate-950" : "text-slate-400"
-              }`}
-            >
-              تقييم مباراة (منفصل)
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {players.map((p) => {
-            const isPresent = attendance[p.id] ?? true;
-            const currentScore = scores[p.id] ?? 8;
-
-            return (
-              <div
-                key={p.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4"
+      <div className="max-w-6xl mx-auto grid lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+              <ClipboardCheck className="w-5 h-5 text-emerald-400" />
+              تقييم وحضور اللاعبين
+            </h2>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setMode("TRAINING")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${mode === "TRAINING" ? "bg-emerald-600 text-white" : "bg-slate-800 text-slate-300"}`}
               >
-                <div className="flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-red-950/70 text-amber-400 font-black flex items-center justify-center text-sm">
-                    #{p.number}
-                  </span>
-                  <div>
-                    <p className="font-bold text-white">{p.name}</p>
-                    <p className="text-xs text-slate-400">
-                      {p.position} • المتوسط الحالي: {p.overallRating}/10
-                    </p>
-                  </div>
+                تدريب
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("MATCH")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${mode === "MATCH" ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"}`}
+              >
+                مباراة
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            {players.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 bg-[#0B1120] border border-slate-800 rounded-xl p-3.5">
+                <div>
+                  <p className="text-sm font-bold text-white">{p.name}</p>
+                  <p className="text-xs text-slate-400">{p.ageGroup} • {p.position} • الحضور: {p.attendanceRate ?? 0}%</p>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setAttendance({ ...attendance, [p.id]: !isPresent })}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                      isPresent
-                        ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40"
-                        : "bg-red-500/15 text-red-300 border-red-500/40"
-                    }`}
-                  >
-                    {isPresent ? "حاضر ✓" : "غائب ✕"}
-                  </button>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-400">الدرجة:</span>
-                    <select
-                      disabled={!isPresent}
-                      value={currentScore}
-                      onChange={(e) =>
-                        setScores({ ...scores, [p.id]: Number(e.target.value) })
-                      }
-                      className="px-3 py-2 rounded-xl bg-[#111827] border border-slate-700 text-sm font-bold text-amber-400 disabled:opacity-40"
-                    >
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                        <option key={num} value={num}>
-                          {num} / 10
-                        </option>
-                      ))}
-                    </select>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={attendance[p.id] ?? true}
+                      onChange={(e) => setAttendance((prev) => ({ ...prev, [p.id]: e.target.checked }))}
+                      className="rounded border-slate-600 text-emerald-500"
+                    />
+                    <span>حاضر</span>
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <Star className="w-4 h-4 text-amber-400" />
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      value={scores[p.id] ?? 0}
+                      onChange={(e) => setScores((prev) => ({ ...prev, [p.id]: Number(e.target.value) }))}
+                      className="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white text-center"
+                    />
                   </div>
                 </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSaveSession}
+            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition"
+          >
+            حفظ التقييم والحضور
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSaveSession}
-          className="w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition"
-        >
-          حفظ التقييم والحضور
-        </button>
-      </section>
+        <div className="bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-4">
+          <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+            <Award className="w-5 h-5 text-amber-400" />
+            استدعاء مباراة
+          </h2>
 
-      {/* استدعاء المباريات وإشعار موحد */}
-      <section className="max-w-6xl mx-auto bg-[#111827] border border-slate-800 rounded-2xl p-6 space-y-5">
-        <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
-          <Send className="w-5 h-5 text-red-400" />
-          استدعاء قائمة مباراة وإرسال إشعار موحد قوي
-        </h2>
-
-        <form onSubmit={handleSendCallup} className="space-y-4">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <form onSubmit={handleCreateCallup} className="space-y-3">
             <input
               type="text"
-              required
               value={opponent}
               onChange={(e) => setOpponent(e.target.value)}
-              placeholder="اسم الفريق المنافس"
-              className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
+              placeholder="اسم الفريق المنافس *"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-white"
             />
             <input
               type="text"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
               placeholder="الملعب"
-              className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-white"
             />
-            <input
-              type="text"
-              value={gatheringTime}
-              onChange={(e) => setGatheringTime(e.target.value)}
-              placeholder="وقت التجمع"
-              className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={gatheringTime}
+                onChange={(e) => setGatheringTime(e.target.value)}
+                placeholder="وقت التجمع"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-white"
+              />
+              <input
+                type="text"
+                value={matchTime}
+                onChange={(e) => setMatchTime(e.target.value)}
+                placeholder="وقت المباراة"
+                className="w-full px-3 py-2 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-white"
+              />
+            </div>
+            <textarea
+              rows={2}
+              value={callupMessage}
+              onChange={(e) => setCallupMessage(e.target.value)}
+              className="w-full px-3.5 py-2 rounded-xl bg-[#0B1120] border border-slate-700 text-xs text-white"
             />
-            <input
-              type="text"
-              value={matchTime}
-              onChange={(e) => setMatchTime(e.target.value)}
-              placeholder="وقت المباراة"
-              className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-            />
-          </div>
 
-          <textarea
-            rows={2}
-            value={callupMessage}
-            onChange={(e) => setCallupMessage(e.target.value)}
-            placeholder="الرسالة الموحدة للاعبين المختارين..."
-            className="w-full px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white"
-          />
-
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-slate-300">اختر اللاعبين المستدعين للمباراة:</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="max-h-40 overflow-y-auto space-y-1.5 bg-[#0B1120] border border-slate-800 rounded-xl p-2.5">
               {players.map((p) => {
                 const checked = selectedSquad.includes(p.id);
                 return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => toggleSquadPlayer(p.id)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                      checked
-                        ? "bg-[#881337] text-white border-red-500"
-                        : "bg-[#0B1120] text-slate-400 border-slate-800"
-                    }`}
-                  >
-                    {checked ? "✓ " : ""}
-                    {p.name} (#{p.number})
-                  </button>
+                  <label key={p.id} className="flex items-center justify-between text-xs text-slate-300 cursor-pointer py-1">
+                    <span>{p.name}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedSquad((prev) =>
+                          checked ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                        )
+                      }
+                      className="rounded border-slate-600 text-amber-500"
+                    />
+                  </label>
                 );
               })}
             </div>
-          </div>
 
-          <button
-            type="submit"
-            className="px-6 py-3 rounded-xl bg-[#881337] hover:bg-[#9F1239] text-white font-black text-sm transition"
-          >
-            إرسال الاستدعاء والإشعار الفوري ({selectedSquad.length})
-          </button>
-        </form>
-
-        {callups.length > 0 && (
-          <div className="pt-4 border-t border-slate-800 space-y-2">
-            <p className="text-xs font-bold text-amber-400">آخر الاستدعاءات المرسلة:</p>
-            {callups.slice(0, 3).map((c) => (
-              <div
-                key={c.id}
-                className="bg-[#0B1120] border border-slate-800 rounded-xl p-3 text-xs space-y-1"
-              >
-                <p className="font-bold text-white">
-                  مباراة أمام {c.opponent} • التجمع: {c.gatheringTime} • المباراة: {c.matchTime}
-                </p>
-                <p className="text-slate-400">{c.message}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition"
+            >
+              <Send className="w-3.5 h-3.5" />
+              إرسال الاستدعاء
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }
-
-
-
-
