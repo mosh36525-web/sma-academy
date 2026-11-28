@@ -432,7 +432,7 @@ export default function AdminPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <UserPlus className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-base font-extrabold text-white">إضافة لاعب جديد وإصدار كود الدخول</h2>
+                <h2 className="text-base font-extrabold text-white">{memberRole === "COACH" ? "إضافة مدرب جديد وإصدار كود الدخول" : "إضافة لاعب جديد وإصدار كود الدخول"}</h2>
                           <div className="flex items-center gap-2 bg-[#0B1120] p-1.5 rounded-xl border border-slate-800 w-fit">
               <button
                 type="button"
@@ -475,16 +475,16 @@ export default function AdminPage() {
                 type="text"
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
-                placeholder="اسم اللاعب الكامل *"
+                placeholder={memberRole === "COACH" ? "اسم المدرب الكامل *" : "اسم اللاعب الكامل *"}
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
               />
-              <input
+              {memberRole === "PLAYER" && (<input
                 type="number"
                 value={playerNumber}
                 onChange={(e) => setPlayerNumber(e.target.value)}
                 placeholder="رقم القميص (مثال: 10)"
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
-              />
+              />)}
               <input
                 type="text"
                 value={playerAgeGroup}
@@ -492,20 +492,20 @@ export default function AdminPage() {
                 placeholder="الفئة العمرية (مثال: تحت 14 سنة)"
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
               />
-              <input
+              {memberRole === "PLAYER" && (<input
                 type="text"
                 value={playerPosition}
                 onChange={(e) => setPlayerPosition(e.target.value)}
                 placeholder="المركز (مثال: وسط / مهاجم)"
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
-              />
-              <input
+              />)}
+              {memberRole === "PLAYER" && (<input
                 type="text"
                 value={playerCoachName}
                 onChange={(e) => setPlayerCoachName(e.target.value)}
                 placeholder="اسم المدرب المسؤول"
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
-              />
+              />)}
               <input
                 type="text"
                 value={playerPhone}
@@ -520,13 +520,13 @@ export default function AdminPage() {
                 placeholder="كود الدخول (يُنشأ تلقائياً إذا تُرك فارغاً)"
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
               />
-              <input
+              {memberRole === "PLAYER" && (<input
                 type="date"
                 value={playerSubEnd}
                 onChange={(e) => setPlayerSubEnd(e.target.value)}
                 className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-400"
-              />
-              <label className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-dashed border-slate-600 hover:border-emerald-400 text-xs text-slate-300 flex items-center justify-center cursor-pointer transition">
+              />)}
+              {memberRole === "PLAYER" && (<label className="px-4 py-2.5 rounded-xl bg-[#0B1120] border border-dashed border-slate-600 hover:border-emerald-400 text-xs text-slate-300 flex items-center justify-center cursor-pointer transition">
                 <span>رفع صورة اللاعب من الجهاز</span>
                 <input
                   type="file"
@@ -534,9 +534,9 @@ export default function AdminPage() {
                   onChange={handlePlayerPhotoFile}
                   className="hidden"
                 />
-              </label>
+              </label>)}
 
-              <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-4">
+              {memberRole === "PLAYER" ? (<div className="md:col-span-3 flex flex-wrap items-center justify-between gap-4">
                 <input
                   type="text"
                   value={playerAvatarUrl}
@@ -559,6 +559,14 @@ export default function AdminPage() {
                   حفظ اللاعب وإصدار الكود
                 </button>
               </div>
+              ) : (
+                <div className="md:col-span-3 flex justify-end">
+                  <button type="submit" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition">
+                    <UserPlus className="w-4 h-4" />
+                    حفظ المدرب وإصدار الكود
+                  </button>
+                </div>
+              )}
             </form>
           </section>
 
@@ -753,6 +761,8 @@ export default function AdminPage() {
     </div>
   );
 }
+
+
 
 
 
