@@ -44,3 +44,59 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+
+self.addEventListener("push", (event) => {
+  let payload = {
+    title: "أكاديمية SMA",
+    body: "لديك إشعار جديد من الأكاديمية.",
+    url: "/player",
+  };
+  try {
+    if (event.data) {
+      const parsed = event.data.json();
+      payload = {
+        title: parsed.title || payload.title,
+        body: parsed.body || payload.body,
+        url: parsed.url || payload.url,
+      };
+    }
+  } catch {
+    // fallback text payload
+    try {
+      const txt = event.data ? event.data.text() : "";
+      if (txt) payload.body = txt;
+    } catch {
+      // ignore
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: "/logo.png",
+      badge: "/logo.png",
+      tag: "sma-academy-push",
+      data: { url: payload.url || "/player" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "/player";
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
