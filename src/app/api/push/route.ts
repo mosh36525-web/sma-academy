@@ -161,22 +161,41 @@ export async function POST(req: NextRequest) {
           : allSubs;
 
       let sent = 0;
+      const errors: Array<{ endpoint: string; statusCode: number; message: string }> = [];
       for (const sub of targets) {
         try {
-          await webpush.sendNotification(sub as Record<string, unknown>, payload);
+          const cleanSub: Record<string, unknown> = {
+            endpoint: sub.endpoint,
+            keys: sub.keys,
+          };
+          if (sub.expirationTime !== undefined) {
+            cleanSub.expirationTime = sub.expirationTime;
+          }
+          await webpush.sendNotification(cleanSub, payload);
           sent += 1;
         } catch (err: unknown) {
           const statusCode =
             typeof err === "object" && err !== null && "statusCode" in err
               ? Number((err as { statusCode?: number }).statusCode)
               : 0;
+          const message =
+            typeof err === "object" && err !== null && "body" in err
+              ? String((err as { body?: unknown }).body)
+              : err instanceof Error
+              ? err.message
+              : "Unknown push error";
+          errors.push({
+            endpoint: String(sub.endpoint || "").slice(0, 60),
+            statusCode,
+            message: message.slice(0, 200),
+          });
           if (statusCode === 404 || statusCode === 410) {
             await deleteSubscription(sub.endpoint);
           }
         }
       }
 
-      return NextResponse.json({ ok: true, sent, total: targets.length });
+      return NextResponse.json({ ok: true, sent, total: targets.length, errors });
     }
 
     const sub = body.subscription;
@@ -205,4 +224,5 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
 
