@@ -169,6 +169,7 @@ const INITIAL_FEED = {
 export default function HomePage() {
   const router = useRouter();
   const [playerCode, setPlayerCode] = useState("");
+  const [rememberPlayer, setRememberPlayer] = useState(true);
   const [applicantName, setApplicantName] = useState("");
   const [applicantPosition, setApplicantPosition] = useState("");
   const [applicantPhone, setApplicantPhone] = useState("");
@@ -177,6 +178,19 @@ export default function HomePage() {
   const [trialFeedback, setTrialFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const feed = useLive(loadHomeFeed, INITIAL_FEED, 15000);
+
+  useEffect(() => {
+    try {
+      const rem = window.localStorage.getItem("sma_remember_player_v1");
+      const savedCode = window.localStorage.getItem("sma_player_code_v1") || "";
+      if (rem === "0") {
+        setRememberPlayer(false);
+      } else if (savedCode) {
+        setPlayerCode(savedCode);
+        setRememberPlayer(true);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const syncAll = () => feed.reload();
@@ -192,7 +206,13 @@ export default function HomePage() {
       return;
     }
     try {
-      window.localStorage.setItem("sma_player_code_v1", cleaned);
+      if (rememberPlayer && cleaned) {
+        window.localStorage.setItem("sma_remember_player_v1", "1");
+        window.localStorage.setItem("sma_player_code_v1", cleaned);
+      } else {
+        window.localStorage.setItem("sma_remember_player_v1", "0");
+        window.localStorage.removeItem("sma_player_code_v1");
+      }
     } catch {}
     router.push(`/player?code=${encodeURIComponent(cleaned)}`);
   }
@@ -307,6 +327,38 @@ export default function HomePage() {
               aria-label="كود اللاعب"
               autoComplete="off"
             />
+            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs font-semibold text-zinc-200">
+              <span className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={rememberPlayer}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setRememberPlayer(checked);
+                    try {
+                      window.localStorage.setItem("sma_remember_player_v1", checked ? "1" : "0");
+                      if (!checked) window.localStorage.removeItem("sma_player_code_v1");
+                      else if (playerCode.trim()) window.localStorage.setItem("sma_player_code_v1", playerCode.trim().toUpperCase());
+                    } catch {}
+                  }}
+                  className="h-4 w-4 accent-red-500"
+                />
+                <span>تذكرني وحفظ كود اللاعب</span>
+              </span>
+              {playerCode.trim() && (
+                <button
+                  type="button"
+                  className="text-[11px] text-red-400 hover:underline"
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    setPlayerCode("");
+                    try { window.localStorage.removeItem("sma_player_code_v1"); } catch {}
+                  }}
+                >
+                  مسح الكود
+                </button>
+              )}
+            </label>
             <button type="submit" className="hud-btn w-full justify-center" data-solid="">
               <span>افتح بطاقتي</span>
               <ArrowLeft className="h-4 w-4" />

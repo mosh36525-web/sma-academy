@@ -44,6 +44,8 @@ interface GalleryAdminItem {
 }
 
 const ADMIN_AUTH_KEY = "sma_admin_auth_v1";
+const ADMIN_REMEMBER_KEY = "sma_admin_remember_v1";
+const ADMIN_SAVED_PIN_KEY = "sma_admin_saved_pin_v1";
 const COACHES_SEEDED_KEY = "sma_coaches_seeded_v1";
 const EXTRA_PLAYERS_SEEDED_KEY = "sma_extra_players_seeded_v1";
 const DEFAULT_ADMIN_PIN = (process.env.NEXT_PUBLIC_ADMIN_PIN || "").trim().toUpperCase();
@@ -926,17 +928,28 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false);
   const [pinInput, setPinInput] = useState("");
+  const [rememberAdmin, setRememberAdmin] = useState(true);
   const [checking, setChecking] = useState(false);
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {
     try {
-      const saved = window.sessionStorage.getItem(ADMIN_AUTH_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { ok?: boolean };
-        if (parsed?.ok) {
-          setAuthorized(true);
-        }
+      const remFlag = window.localStorage.getItem(ADMIN_REMEMBER_KEY);
+      const savedPin = window.localStorage.getItem(ADMIN_SAVED_PIN_KEY) || "";
+      const localAuth = window.localStorage.getItem(ADMIN_AUTH_KEY);
+      const sessionAuth = window.sessionStorage.getItem(ADMIN_AUTH_KEY);
+      if (remFlag === "0") {
+        setRememberAdmin(false);
+      } else {
+        setRememberAdmin(true);
+        if (savedPin) setPinInput(savedPin);
+      }
+      const checkAuth = (raw: string | null) => {
+        if (!raw) return false;
+        try { return Boolean((JSON.parse(raw) as { ok?: boolean })?.ok); } catch { return false; }
+      };
+      if (checkAuth(sessionAuth) || (remFlag !== "0" && checkAuth(localAuth))) {
+        setAuthorized(true);
       }
     } catch {}
   }, []);
@@ -980,6 +993,15 @@ export default function AdminPage() {
 
       try {
         window.sessionStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({ ok: true }));
+        if (rememberAdmin) {
+          window.localStorage.setItem(ADMIN_REMEMBER_KEY, "1");
+          window.localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({ ok: true }));
+          window.localStorage.setItem(ADMIN_SAVED_PIN_KEY, cleaned);
+        } else {
+          window.localStorage.setItem(ADMIN_REMEMBER_KEY, "0");
+          window.localStorage.removeItem(ADMIN_AUTH_KEY);
+          window.localStorage.removeItem(ADMIN_SAVED_PIN_KEY);
+        }
       } catch {}
 
       setAuthorized(true);
@@ -991,6 +1013,8 @@ export default function AdminPage() {
   function handleAdminLogout() {
     try {
       window.sessionStorage.removeItem(ADMIN_AUTH_KEY);
+      window.localStorage.removeItem(ADMIN_AUTH_KEY);
+      window.localStorage.removeItem(ADMIN_SAVED_PIN_KEY);
     } catch {}
     setAuthorized(false);
     setPinInput("");
@@ -1036,6 +1060,27 @@ export default function AdminPage() {
                 </p>
               )}
 
+              <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs font-semibold text-zinc-200">
+                <span className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={rememberAdmin}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setRememberAdmin(checked);
+                      try {
+                        window.localStorage.setItem(ADMIN_REMEMBER_KEY, checked ? "1" : "0");
+                        if (!checked) {
+                          window.localStorage.removeItem(ADMIN_AUTH_KEY);
+                          window.localStorage.removeItem(ADMIN_SAVED_PIN_KEY);
+                        }
+                      } catch {}
+                    }}
+                    className="h-4 w-4 accent-red-500"
+                  />
+                  <span>تذكرني وعدم طلب الرمز كل مرة</span>
+                </span>
+              </label>
               <button type="submit" className="hud-btn w-full justify-center" data-solid="" disabled={checking}>
                 <ShieldCheck className="h-4 w-4" />
                 <span>{checking ? "جارٍ التحقق..." : "دخول لوحة الإدارة"}</span>

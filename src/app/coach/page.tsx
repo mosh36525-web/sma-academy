@@ -1,5 +1,35 @@
 "use client";
 
+
+declare global { interface Window { __SMA_REMEMBER__?: { getSaved: (k: string) => string; getRemember: (k: string) => boolean; set: (k: string, v: string, r: boolean) => void }; } }
+
+// Auto-remember helper injected for coach / access / player portals
+if (typeof window !== "undefined") {
+  window.__SMA_REMEMBER__ = {
+    getSaved(key: string) {
+      try {
+        if (window.localStorage.getItem("sma_rem_" + key) === "0") return "";
+        return window.localStorage.getItem("sma_code_" + key) || "";
+      } catch { return ""; }
+    },
+    getRemember(key: string) {
+      try {
+        return window.localStorage.getItem("sma_rem_" + key) !== "0";
+      } catch { return true; }
+    },
+    set(key: string, value: string, remember: boolean) {
+      try {
+        window.localStorage.setItem("sma_rem_" + key, remember ? "1" : "0");
+        if (remember && value.trim()) {
+          window.localStorage.setItem("sma_code_" + key, value.trim().toUpperCase());
+        } else {
+          window.localStorage.removeItem("sma_code_" + key);
+        }
+      } catch {}
+    }
+  };
+}
+
 import { useEffect, useState, type FormEvent } from "react";
 import { Bell, Calendar, CheckCircle2, Lock, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import { callupMessage, finishCallup, loadCallups, sendNtfy, SITE_URL, type Callup } from "@/lib/api";
@@ -12,6 +42,7 @@ function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
   const [busy, setBusy] = useState(false);
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
+  const [remember_src_app_coach_page_tsx, setRemember_src_app_coach_page_tsx] = useState<boolean>(() => typeof window !== "undefined" && window.__SMA_REMEMBER__ ? window.__SMA_REMEMBER__.getRemember("src_app_coach_page_tsx") : true);
   const { confirmed, declined, pending } = c.counts;
   const total = confirmed + declined + pending;
   const pct = total ? Math.round((confirmed / total) * 100) : 0;
@@ -201,6 +232,20 @@ export default function CoachPage() {
 
   useEffect(() => {
     try {
+      if (window.__SMA_REMEMBER__ && window.__SMA_REMEMBER__.getRemember("src_app_coach_page_tsx")) {
+        const prevVal = window.__SMA_REMEMBER__.getSaved("src_app_coach_page_tsx");
+        if (prevVal) {
+          const inp = document.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement | null;
+          if (inp && !inp.value) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set;
+            nativeSetter?.call(inp, prevVal);
+            inp.dispatchEvent(new Event("input", { bubbles: true }));
+            inp.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }
+      }
+    } catch {}
+    try {
       const saved = window.sessionStorage.getItem(COACH_AUTH_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as { ok?: boolean };
@@ -319,7 +364,21 @@ export default function CoachPage() {
                 </p>
               )}
 
-              <button type="submit" className="hud-btn w-full justify-center" data-solid="" disabled={checking}>
+              <label className="my-2 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs font-semibold text-zinc-200">
+          <input
+            type="checkbox"
+            checked={remember_src_app_coach_page_tsx}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setRemember_src_app_coach_page_tsx(checked);
+              const inp = document.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement | null;
+              window.__SMA_REMEMBER__?.set("src_app_coach_page_tsx", inp?.value || "", checked);
+            }}
+            className="h-4 w-4 accent-red-500"
+          />
+          <span>تذكرني وحفظ الكود</span>
+        </label>
+        <button type="submit" className="hud-btn w-full justify-center" data-solid="" disabled={checking}>
                 <ShieldCheck className="h-4 w-4" />
                 <span>{checking ? "جارٍ التحقق..." : "دخول لوحة المدرب"}</span>
               </button>

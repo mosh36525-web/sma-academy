@@ -1,5 +1,35 @@
 "use client";
 
+
+declare global { interface Window { __SMA_REMEMBER__?: { getSaved: (k: string) => string; getRemember: (k: string) => boolean; set: (k: string, v: string, r: boolean) => void }; } }
+
+// Auto-remember helper injected for coach / access / player portals
+if (typeof window !== "undefined") {
+  window.__SMA_REMEMBER__ = {
+    getSaved(key: string) {
+      try {
+        if (window.localStorage.getItem("sma_rem_" + key) === "0") return "";
+        return window.localStorage.getItem("sma_code_" + key) || "";
+      } catch { return ""; }
+    },
+    getRemember(key: string) {
+      try {
+        return window.localStorage.getItem("sma_rem_" + key) !== "0";
+      } catch { return true; }
+    },
+    set(key: string, value: string, remember: boolean) {
+      try {
+        window.localStorage.setItem("sma_rem_" + key, remember ? "1" : "0");
+        if (remember && value.trim()) {
+          window.localStorage.setItem("sma_code_" + key, value.trim().toUpperCase());
+        } else {
+          window.localStorage.removeItem("sma_code_" + key);
+        }
+      } catch {}
+    }
+  };
+}
+
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -10,6 +40,7 @@ export default function AccessGatewayPage() {
   const router = useRouter();
   const [role, setRole] = useState<"player" | "coach">("player");
   const [playerCode, setPlayerCode] = useState("");
+  const [remember_src_app_access_page_tsx, setRemember_src_app_access_page_tsx] = useState<boolean>(() => typeof window !== "undefined" && window.__SMA_REMEMBER__ ? window.__SMA_REMEMBER__.getRemember("src_app_access_page_tsx") : true);
 
   function handlePlayerEnter(e: FormEvent) {
     e.preventDefault();
@@ -90,7 +121,21 @@ export default function AccessGatewayPage() {
                 </div>
               </div>
 
-              <button type="submit" className="hud-btn w-full justify-center" data-solid="">
+              <label className="my-2 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs font-semibold text-zinc-200">
+          <input
+            type="checkbox"
+            checked={remember_src_app_access_page_tsx}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setRemember_src_app_access_page_tsx(checked);
+              const inp = document.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement | null;
+              window.__SMA_REMEMBER__?.set("src_app_access_page_tsx", inp?.value || "", checked);
+            }}
+            className="h-4 w-4 accent-red-500"
+          />
+          <span>تذكرني وحفظ الكود</span>
+        </label>
+        <button type="submit" className="hud-btn w-full justify-center" data-solid="">
                 <UserCheck className="h-4 w-4" />
                 <span>الانتقال إلى بطاقة اللاعب</span>
               </button>
