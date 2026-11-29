@@ -39,7 +39,6 @@ function writeLocalCallups(items: CallupRecord[]) {
   } catch {}
 }
 
-
 async function dispatchCallupNtfy(title: string, message: string): Promise<boolean> {
   const topic =
     (typeof window !== "undefined" &&
@@ -108,7 +107,7 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
           dateTime: String(item?.dateTime ?? item?.date_time ?? item?.date ?? "").trim(),
           location: String(item?.location ?? item?.venue ?? "المدينة المنورة • حي الروابي").trim(),
           notes: String(item?.notes ?? item?.description ?? item?.message ?? "").trim(),
-          status: (item?.status === "مؤكد" || item?.status === "ملغي" ? item.status : "نشط"),
+          status: item?.status === "مؤكد" || item?.status === "ملغي" ? item.status : "نشط",
           createdAt: String(item?.createdAt ?? item?.created_at ?? "").trim(),
         }));
         const merged = [...local];
@@ -134,7 +133,9 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
   }
 
   useEffect(() => {
-    loadPlayers().then((list) => setPlayers(Array.isArray(list) ? list : [])).catch(() => {});
+    loadPlayers()
+      .then((list) => setPlayers(Array.isArray(list) ? list : []))
+      .catch(() => {});
     syncCallups();
     const onStorage = () => setCallups(readLocalCallups());
     window.addEventListener("storage", onStorage);
@@ -195,23 +196,16 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
     setCallups(updated);
     writeLocalCallups(updated);
 
+    let ntfySent = false;
     if (notifyPush) {
       const ntfyTitle = `استدعاء جديد: ${record.playerName}`;
       const ntfyBody = `${record.callupType}${record.playerCode ? ` (${record.playerCode})` : ""} | الموعد: ${record.dateTime} | الموقع: ${record.location}${record.notes ? ` | ملاحظات: ${record.notes}` : ""}`;
-      try { await sendNtfy({ title: ntfyTitle, message: ntfyBody }); } catch {}
-      const sentOk = await dispatchCallupNtfy(ntfyTitle, ntfyBody);
-      setSubmitting(false);
-      setFeedback({
-        ok: true,
-        text: sentOk
-          ? "تم إرسال الاستدعاء وإرسال التنبيه إلى ntfy بنجاح."
-          : "تم حفظ الاستدعاء، وتأكد من ضبط اسم قناة ntfy لاستقبال الإشعار.",
-      });
-      return;
-    }`,
-          message: `${record.callupType}${record.playerCode ? ` (${record.playerCode})` : ""} — ${record.dateTime} — ${record.location}`,
-        });
+      try {
+        await sendNtfy({ title: ntfyTitle, message: ntfyBody });
+        ntfySent = true;
       } catch {}
+      const directOk = await dispatchCallupNtfy(ntfyTitle, ntfyBody);
+      ntfySent = ntfySent || directOk;
     }
 
     setPlayerName("");
@@ -220,7 +214,14 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
     setDateTime("");
     setNotes("");
     setSubmitting(false);
-    setFeedback({ ok: true, text: "تم إرسال الاستدعاء وإضافته إلى قائمة الاستدعاءات بنجاح." });
+    setFeedback({
+      ok: true,
+      text: notifyPush
+        ? ntfySent
+          ? "تم إرسال الاستدعاء وإرسال التنبيه إلى ntfy بنجاح."
+          : "تم حفظ الاستدعاء، وتأكد من ضبط اسم قناة ntfy لاستقبال الإشعار."
+        : "تم إرسال الاستدعاء وإضافته إلى قائمة الاستدعاءات بنجاح.",
+    });
   }
 
   function handleToggleStatus(id: string) {
