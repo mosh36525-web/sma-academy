@@ -14,7 +14,6 @@ const NAV = [
   { href: "/admin", label: "الإدارة" },
 ];
 
-/** تحميل بيانات مع تحديث دوري. مرّر دالة تحميل ثابتة معرّفة خارج المكوّن. */
 export function useLive<T>(loader: () => Promise<T>, initial: T, ms = 20000) {
   const [data, setData] = useState<T>(initial);
   const [error, setError] = useState("");
@@ -72,18 +71,20 @@ export function SystemBar() {
 
   return (
     <header className="hud-top">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="flex items-center gap-3">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <Link href="/" className="flex items-center gap-3 shrink-0">
           <span className="hud-logo" aria-hidden>AA</span>
-          <span className="leading-tight">
-            <b className="block text-sm font-bold sm:text-base">Almadinah Academy</b>
-            <span className="hud-dim text-xs">المدينة المنورة • حي الروابي</span>
-          </span>
+          <div className="leading-tight">
+            <div className="text-sm font-bold text-slate-100">Almadinah Academy</div>
+            <div className="hud-dim text-xs">المدينة المنورة • حي الروابي</div>
+          </div>
         </Link>
 
-        <nav className="hud-nav hidden md:flex" aria-label="التنقل">
+        <nav className="hud-nav overflow-x-auto" aria-label="التنقل">
           {NAV.map((n) => (
-            <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
+            <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>
+              {n.label}
+            </Link>
           ))}
         </nav>
 
@@ -91,14 +92,6 @@ export function SystemBar() {
           {api === "ok" ? "متصل" : api === "down" ? "غير متاح" : "فحص"}
         </Chip>
       </div>
-
-      <nav className="hud-nav flex border-t border-slate-800/70 px-4 py-1.5 md:hidden" aria-label="التنقل للموبايل">
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className="flex-1 justify-center" aria-current={path === n.href ? "page" : undefined}>
-            {n.label}
-          </Link>
-        ))}
-      </nav>
     </header>
   );
 }
@@ -106,9 +99,9 @@ export function SystemBar() {
 export function Footer() {
   return (
     <footer className="hud-foot">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-4">
         <span>Almadinah Academy • المدينة المنورة — حي الروابي</span>
-        <a href={SITE_URL} className="hud-num hover:text-emerald-400">almadinah-academy.vercel.app</a>
+        <a href={SITE_URL} className="hud-num">almadinah-academy.vercel.app</a>
       </div>
     </footer>
   );
@@ -118,7 +111,7 @@ export function PageHead({ title, sub, aside }: { title: string; sub?: string; a
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold md:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-bold">{title}</h1>
         {sub && <p className="hud-dim mt-1 text-sm">{sub}</p>}
       </div>
       {aside}
@@ -132,7 +125,7 @@ export function Panel({ title, aside, children, className = "" }: { title?: stri
       {title && (
         <div className="hud-title">
           <span>{title}</span>
-          {aside && <span className="hud-aside">{aside}</span>}
+          {aside && <span>{aside}</span>}
         </div>
       )}
       {children}
