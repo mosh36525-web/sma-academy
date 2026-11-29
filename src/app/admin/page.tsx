@@ -503,27 +503,30 @@ export default function AdminPage() {
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-8">
       <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/90 pb-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-amber-500/15 border border-emerald-500/30 text-amber-300 flex items-center justify-center shadow-md shadow-black/25">
             <Shield className="w-6 h-6" />
           </div>
-          <div>
-            <h1 className="text-xl md:text-2xl font-black text-white">لوحة الإدارة • Almadinah Academy</h1>
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Almadinah Academy
+            </span>
+            <h1 className="text-xl md:text-2xl font-black text-white">لوحة الإدارة</h1>
             <p className="text-xs text-slate-400">إدارة الصلاحيات، صور العرض، واشتراكات اللاعبين</p>
           </div>
         </div>
 
         <a
           href="/"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-sm font-bold transition"
         >
           <ArrowRight className="w-4 h-4" />
           العودة للرئيسية
         </a>
       </div>
 
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 bg-[#111827] border border-slate-800 rounded-2xl p-4">
+      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 bg-gradient-to-br from-slate-900/95 via-slate-900/85 to-slate-950 border border-slate-800/90 hover:border-emerald-500/25 rounded-2xl p-4 md:p-5 shadow-lg shadow-black/25 transition">
         <div>
           <p className="text-xs text-amber-400 font-bold">دخول الإدارة الآمن</p>
           <p className="text-xs text-slate-400">
