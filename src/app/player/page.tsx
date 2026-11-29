@@ -637,7 +637,7 @@ const handleEnableNotifications = async () => {
           </div>
           <div className="flex flex-wrap gap-2">
             <a
-              href={`ntfy://ntfy.sh/${encodeURIComponent(resolvePlayerTopic(player, codeInput || selectedId))}`}
+              href={`https://ntfy.sh/${encodeURIComponent(resolvePlayerTopic(player, codeInput || selectedId))}`}
               className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
             >
               تفعيل الإشعارات في ntfy
