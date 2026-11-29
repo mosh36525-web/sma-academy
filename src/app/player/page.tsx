@@ -465,22 +465,25 @@ const handleEnableNotifications = async () => {
         </div>
       )}
 <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
-      <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-        <div>
-          <h1 className="text-xl md:text-2xl font-black text-white">Almadinah Academy • بطاقة اللاعب</h1>
+      <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800/90 pb-5">
+        <div className="space-y-1">
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Almadinah Academy
+          </span>
+          <h1 className="text-xl md:text-2xl font-black text-white tracking-tight">بطاقة اللاعب</h1>
           <p className="text-xs text-slate-400">متابعة المستوى، المهارات، الإنجازات، واستدعاء المباريات</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleLogoutCode}
-            className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-bold transition"
+            className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-bold transition cursor-pointer"
           >
             تغيير الكود ({player.accessCode || player.id})
           </button>
           <a
             href="/"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-bold transition"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 text-sm font-bold transition"
           >
             <ArrowRight className="w-4 h-4" />
             الرئيسية
@@ -488,27 +491,27 @@ const handleEnableNotifications = async () => {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="max-w-5xl mx-auto bg-gradient-to-br from-slate-900/95 via-slate-900/85 to-slate-950 border border-slate-800/90 hover:border-emerald-500/25 rounded-2xl p-5 md:p-6 shadow-lg shadow-black/25 flex flex-wrap items-center justify-between gap-4 transition">
         <div className="flex items-center gap-4">
           {player.avatarUrl ? (
             <img
               src={player.avatarUrl}
               alt={player.name}
-              className="w-20 h-20 rounded-2xl object-cover border-2 border-emerald-400/60"
+              className="w-20 h-20 rounded-2xl object-cover border-2 border-emerald-400/70 shadow-md shadow-emerald-950/60"
             />
           ) : (
-            <div className="w-20 h-20 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl font-black text-emerald-400">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-slate-800 border border-emerald-500/30 flex items-center justify-center text-2xl font-black text-emerald-300 shadow-md">
               {player.name.slice(0, 1)}
             </div>
           )}
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <h2 className="text-xl font-black text-white">{player.name}</h2>
             <p className="text-xs text-slate-300">
               السن / الفئة: <span className="font-bold text-white">{player.ageGroup}</span> • المركز:{" "}
               <span className="font-bold text-emerald-300">{player.position}</span>
             </p>
             <p className="text-xs text-slate-400">
-              المدرب: <span className="font-bold text-slate-200">{player.coachName || "مدرب الأكاديمية"}</span>
+              المدرب: <span className="font-bold text-slate-200">{player.coachName || "مدرب Almadinah Academy"}</span>
             </p>
           </div>
         </div>
