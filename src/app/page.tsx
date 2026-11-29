@@ -55,6 +55,8 @@ interface GalleryItem {
 export const ANNOUNCEMENTS_STORAGE_KEY = "sma_academy_news_v1";
 export const BEST_PLAYER_STORAGE_KEY = "sma_best_player_v1";
 export const COACHES_STORAGE_KEY = "sma_coaches_v1";
+export const EXTRA_PLAYERS_STORAGE_KEY = "sma_extra_players_v1";
+export const DELETED_PLAYERS_STORAGE_KEY = "sma_deleted_players_v1";
 
 export function readStoredAnnouncements(): AnnouncementItem[] {
   if (typeof window === "undefined") return [];
