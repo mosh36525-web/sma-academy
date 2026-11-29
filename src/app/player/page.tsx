@@ -193,7 +193,7 @@ const handleEnableNotifications = async () => {
     setNotifPermission(perm);
     if (perm === "granted") {
       void subscribePlayerToPush(player?.id);
-      const activeC = callups.find((item) => !item.expired && (player ? (item.selectedPlayerIds ?? item.playerIds ?? []).includes(player.id) : false));
+      const activeC = callups.find((item) => !item.expired && (player ? (item.selectedPlayerIds ?? item.playerIds ?? []).map((x) => String(x).trim()).includes(String(player.id).trim()) : false));
       if (activeC) {
         notifyPlayerCallup(`استدعاء: ${activeC.matchTitle || activeC.opponent || "مباراة"}`, `${buildCallupRemainingText(activeC, Date.now())} • الملعب: ${activeC.location || activeC.venue || "ملعب الأكاديمية"}`);
       } else {
@@ -274,7 +274,7 @@ const handleEnableNotifications = async () => {
         const fresh = await loadCallups();
         setCallups(fresh);
         const myCallups = fresh.filter((c) =>
-          (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id)
+          (c.selectedPlayerIds ?? c.playerIds ?? []).map((x) => String(x).trim()).includes(String(player.id).trim())
         );
         for (const c of myCallups) {
           if (!seenCallupIdsRef.current.has(c.id)) {
@@ -298,7 +298,7 @@ const handleEnableNotifications = async () => {
     return () => clearInterval(timer);
   }, [player?.id]);
 
-  const latestCallup = callups.find((c) => !c.expired && (player ? (c.selectedPlayerIds ?? c.playerIds ?? []).includes(player.id) : false));
+  const latestCallup = callups.find((c) => !c.expired && (player ? (c.selectedPlayerIds ?? c.playerIds ?? []).map((x) => String(x).trim()).includes(String(player.id).trim()) : false));
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -589,6 +589,7 @@ const handleEnableNotifications = async () => {
     </div>
   );
 }
+
 
 
 

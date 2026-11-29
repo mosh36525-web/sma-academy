@@ -197,13 +197,24 @@ function mapDbPlayer(row: any): PlayerRecord {
 }
 
 function mapDbCallup(row: any): MatchCallup {
-  const pids = Array.isArray(row.player_ids)
-    ? row.player_ids
-    : Array.isArray(row.playerIds)
-    ? row.playerIds
-    : Array.isArray(row.selectedPlayerIds)
-    ? row.selectedPlayerIds
-    : [];
+  const parseIdList = (val: unknown): string[] => {
+    if (Array.isArray(val)) return val.map((x) => String(x).trim()).filter(Boolean);
+    if (typeof val === "string" && val.trim()) {
+      try {
+        const parsed = JSON.parse(val);
+        if (Array.isArray(parsed)) return parsed.map((x) => String(x).trim()).filter(Boolean);
+      } catch {
+        return val.split(",").map((x) => x.trim()).filter(Boolean);
+      }
+    }
+    return [];
+  };
+  const pids =
+    parseIdList(row.player_ids).length > 0
+      ? parseIdList(row.player_ids)
+      : parseIdList(row.playerIds).length > 0
+      ? parseIdList(row.playerIds)
+      : parseIdList(row.selectedPlayerIds);
 
   const title = String(row.match_title ?? row.matchTitle ?? row.opponent ?? "");
   const msg = String(row.notes ?? row.message ?? "");
@@ -593,6 +604,7 @@ export async function deleteCoach(id: string): Promise<void> {
     // ignore
   }
 }
+
 
 
 
