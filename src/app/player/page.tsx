@@ -2,9 +2,11 @@
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, KeyRound, LogOut, MapPin, Shield, UserCheck, XCircle } from "lucide-react";
 import { loadCallups, loadPlayers, respondToCallup, type Callup, type Player, type RStatus } from "@/lib/api";
 import { AcademyEmblem, Chip, CopyButton, PageHead, Panel, StatusChip, useLive } from "@/components/hud";
+
+const PLAYER_CODE_KEY = "sma_player_code_v1";
 
 function parseMatchTarget(whenStr: string): number | null {
   if (!whenStr) return null;
@@ -47,14 +49,42 @@ function PlayerView() {
   const router = useRouter();
   const sp = useSearchParams();
   const urlCode = (sp.get("code") ?? "").trim();
-  const code = urlCode.toLowerCase();
-  const [input, setInput] = useState(urlCode);
+  const [savedCode, setSavedCode] = useState("");
+  const activeRawCode = urlCode || savedCode;
+  const code = activeRawCode.toLowerCase();
+  const [input, setInput] = useState(activeRawCode);
   const [answeredIds, setAnsweredIds] = useState<Record<string, RStatus>>({});
   const [acceptedCallup, setAcceptedCallup] = useState<Callup | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [msg, setMsg] = useState("");
   const players = useLive(loadPlayers, [] as Player[], 60000);
   const callups = useLive(loadCallups, [] as Callup[], 5000);
+
+  useEffect(() => {
+    try {
+      const stored = (window.localStorage.getItem(PLAYER_CODE_KEY) || "").trim();
+      if (stored) {
+        setSavedCode(stored);
+        if (!urlCode) {
+          setInput(stored);
+          router.replace(`/player?code=${encodeURIComponent(stored)}`);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [router, urlCode]);
+
+  useEffect(() => {
+    if (urlCode) {
+      setInput(urlCode);
+      try {
+        window.localStorage.setItem(PLAYER_CODE_KEY, urlCode);
+      } catch {
+        // ignore
+      }
+    }
+  }, [urlCode]);
 
   useEffect(() => {
     const id = setInterval(() => setNowMs(Date.now()), 1000);
@@ -89,8 +119,28 @@ function PlayerView() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    const c = input.trim();
-    if (c) router.replace(`/player?code=${encodeURIComponent(c)}`);
+    const c = input.trim().toUpperCase();
+    if (!c) return;
+    try {
+      window.localStorage.setItem(PLAYER_CODE_KEY, c);
+    } catch {
+      // ignore
+    }
+    setSavedCode(c);
+    router.replace(`/player?code=${encodeURIComponent(c)}`);
+  }
+
+  function logoutPlayer() {
+    try {
+      window.localStorage.removeItem(PLAYER_CODE_KEY);
+    } catch {
+      // ignore
+    }
+    setSavedCode("");
+    setInput("");
+    setAcceptedCallup(null);
+    setAnsweredIds({});
+    router.replace("/player");
   }
 
   async function answer(c: Callup, status: RStatus, pcode: string) {
@@ -119,30 +169,68 @@ function PlayerView() {
 
   return (
     <>
-      <PageHead title="بطاقة اللاعب" sub="أدخل كودك لعرض بطاقة العضوية وتأكيد الحضور أو الاعتذار." />
+      <PageHead
+        title="بوابة اللاعب"
+        sub="سجّل دخولك بكود اللاعب لعرض بطاقتك والرد على الاستدعاءات ومتابعة العداد التنازلي."
+        aside={
+          player ? (
+            <button type="button" className="hud-btn" data-tone="bad" onClick={logoutPlayer}>
+              <LogOut className="h-4 w-4" />
+              <span>تغيير الكود</span>
+            </button>
+          ) : undefined
+        }
+      />
 
-      <Panel className="mb-6">
-        <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row">
-          <input
-            className="hud-input hud-num text-lg font-bold tracking-widest"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="أدخل كود اللاعب (مثال: SMA-104)"
-            aria-label="كود اللاعب"
-            autoComplete="off"
-          />
-          <button type="submit" className="hud-btn shrink-0" data-solid="">
-            عرض البطاقة
-          </button>
-        </form>
-      </Panel>
+      {!player && (
+        <div className="mx-auto max-w-lg">
+          <Panel
+            title="تسجيل دخول اللاعب"
+            aside={
+              <Chip tone="sig">
+                <KeyRound className="h-3.5 w-3.5" />
+                <span>PLAYER PASS</span>
+              </Chip>
+            }
+            className="border-red-500/35"
+          >
+            <div className="mb-4 flex items-center gap-3.5 rounded-2xl border border-white/10 bg-black/45 p-3.5">
+              <AcademyEmblem size="md" />
+              <div>
+                <div className="text-sm font-bold text-white">بطاقة عضوية اللاعب</div>
+                <div className="hud-dim text-xs">أدخل كودك الخاص للوصول الفوري إلى استدعاءات الماتشات</div>
+              </div>
+            </div>
 
-      {code && !player && (
-        <Panel>
-          <p role="status" className={players.loading ? "hud-dim text-sm" : "text-sm font-semibold text-red-400"}>
-            {players.loading ? "جارٍ البحث عن اللاعب..." : "الكود غير موجود. تحقق من الكود أو راجع المدرب."}
-          </p>
-        </Panel>
+            <form onSubmit={submit} className="grid gap-4">
+              <div>
+                <label htmlFor="player-code-input" className="hud-dim mb-1.5 block text-xs font-semibold">
+                  كود اللاعب
+                </label>
+                <input
+                  id="player-code-input"
+                  className="hud-input hud-num text-lg font-bold tracking-widest uppercase"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="مثال: SMA-104"
+                  aria-label="كود اللاعب"
+                  autoComplete="off"
+                />
+              </div>
+
+              <button type="submit" className="hud-btn w-full justify-center" data-solid="">
+                <UserCheck className="h-4 w-4" />
+                <span>دخول بطاقة اللاعب</span>
+              </button>
+            </form>
+
+            {code && (
+              <p role="status" className={players.loading ? "hud-dim mt-3 text-xs" : "mt-3 text-xs font-semibold text-red-400"}>
+                {players.loading ? "جارٍ التحقق من كود اللاعب..." : "الكود غير موجود. تحقق من الكود أو راجع المدرب."}
+              </p>
+            )}
+          </Panel>
+        </div>
       )}
 
       {player && (
@@ -152,7 +240,10 @@ function PlayerView() {
               <span className="hud-num font-bold tracking-wider text-white" dir="ltr">
                 ALMADINAH ACADEMY
               </span>
-              <Chip tone="sig">OFFICIAL PLAYER PASS</Chip>
+              <Chip tone="sig">
+                <Shield className="h-3.5 w-3.5" />
+                <span>OFFICIAL PLAYER PASS</span>
+              </Chip>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4">
