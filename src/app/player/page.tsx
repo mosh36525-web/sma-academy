@@ -35,6 +35,7 @@ export default function PlayerPage() {
     const t = setInterval(() => setNowTick(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  const [pushNotice, setPushNotice] = useState<string>("");
   const [notifPermission, setNotifPermission] = useState<string>(
     typeof window !== "undefined" && "Notification" in window ? Notification.permission : "default"
   );
@@ -94,8 +95,7 @@ export default function PlayerPage() {
       try {
         new Notification(title, {
           body,
-          icon: "/icon.svg",
-          badge: "/icon.svg",
+          icon: "/logo.png",
           tag: "sma-callup-countdown",
           requireInteraction: true,
         } as NotificationOptions);
@@ -118,13 +118,23 @@ export default function PlayerPage() {
 
   const subscribePlayerToPush = async (currentPlayerId?: string) => {
     try {
-      if (typeof window === "undefined") return;
-      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      if (typeof window === "undefined") return false;
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        setPushNotice("المتصفح الحالي لا يدعم إشعارات Push.");
+        return false;
+      }
       const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-      if (!vapidPublicKey) return;
+      if (!vapidPublicKey) {
+        setPushNotice("مفتاح NEXT_PUBLIC_VAPID_PUBLIC_KEY غير مضبوط في التطبيق.");
+        return false;
+      }
 
-      const reg = await navigator.serviceWorker.ready;
-      if (!reg || !reg.pushManager) return;
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      if (!reg || !reg.pushManager) {
+        setPushNotice("تعذر الوصول إلى PushManager في المتصفح.");
+        return false;
+      }
 
       const existingSub = await reg.pushManager.getSubscription();
       const subscription =
@@ -134,17 +144,28 @@ export default function PlayerPage() {
           applicationServerKey: urlBase64ToUint8Array(vapidPublicKey) as unknown as BufferSource,
         }));
 
-      await fetch("/api/push", {
+      const targetPid = currentPlayerId || player?.id || selectedId || "";
+      const res = await fetch("/api/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "subscribe",
-          playerId: currentPlayerId || player?.id || "",
+          playerId: targetPid,
           subscription: subscription.toJSON(),
         }),
       });
-    } catch {
-      // ignore push subscription error
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
+        setPushNotice(`تم ربط الجهاز بإشعارات الاستدعاء بنجاح (المشتركون: ${data.subscribersCount ?? 1}) ✓`);
+        setTimeout(() => setPushNotice(""), 3500);
+        return true;
+      }
+      setPushNotice(data?.error || "تعذر حفظ اشتراك الإشعارات على السيرفر.");
+      return false;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "خطأ أثناء تفعيل إشعارات Push.";
+      setPushNotice(msg);
+      return false;
     }
   };
 
@@ -549,6 +570,8 @@ export default function PlayerPage() {
     </div>
   );
 }
+
+
 
 
 

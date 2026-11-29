@@ -83,6 +83,9 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
+      icon: "/logo.png",
+      badge: "/logo.png",
+      vibrate: [200, 100, 200],
       dir: "rtl",
       lang: "ar",
       data: { url: payload.url },
@@ -108,3 +111,4 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
