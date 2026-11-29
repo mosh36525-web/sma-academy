@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Award,
   Bell,
   Calendar,
   CheckCircle2,
@@ -29,6 +30,13 @@ export interface AnnouncementItem {
   date?: string;
 }
 
+export interface BestPlayerItem {
+  name: string;
+  position?: string;
+  code?: string;
+  note?: string;
+}
+
 interface TrialItem {
   id: string;
   title: string;
@@ -45,6 +53,8 @@ interface GalleryItem {
 }
 
 export const ANNOUNCEMENTS_STORAGE_KEY = "sma_academy_news_v1";
+export const BEST_PLAYER_STORAGE_KEY = "sma_best_player_v1";
+export const COACHES_STORAGE_KEY = "sma_coaches_v1";
 
 export function readStoredAnnouncements(): AnnouncementItem[] {
   if (typeof window === "undefined") return [];
@@ -63,6 +73,35 @@ export function writeStoredAnnouncements(items: AnnouncementItem[]) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(ANNOUNCEMENTS_STORAGE_KEY, JSON.stringify(items));
+  } catch {}
+}
+
+export function readBestPlayer(): BestPlayerItem | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(BEST_PLAYER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.name === "string" && parsed.name.trim()) {
+      return {
+        name: parsed.name.trim(),
+        position: typeof parsed.position === "string" ? parsed.position.trim() : "",
+        code: typeof parsed.code === "string" ? parsed.code.trim() : "",
+        note: typeof parsed.note === "string" ? parsed.note.trim() : "",
+      };
+    }
+  } catch {}
+  return null;
+}
+
+export function writeBestPlayer(item: BestPlayerItem | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!item || !item.name.trim()) {
+      window.localStorage.removeItem(BEST_PLAYER_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(BEST_PLAYER_STORAGE_KEY, JSON.stringify(item));
+    }
   } catch {}
 }
 
@@ -104,9 +143,11 @@ async function loadHomeFeed() {
     .filter((item) => Boolean(item.url));
 
   const announcements = readStoredAnnouncements();
+  const bestPlayer = readBestPlayer();
 
   return {
     announcements,
+    bestPlayer,
     trials,
     gallery,
     trialsCount: trials.length,
@@ -116,6 +157,7 @@ async function loadHomeFeed() {
 
 const INITIAL_FEED = {
   announcements: [] as AnnouncementItem[],
+  bestPlayer: null as BestPlayerItem | null,
   trials: [] as TrialItem[],
   gallery: [] as GalleryItem[],
   trialsCount: 0,
@@ -135,9 +177,9 @@ export default function HomePage() {
   const feed = useLive(loadHomeFeed, INITIAL_FEED, 15000);
 
   useEffect(() => {
-    const syncNews = () => feed.reload();
-    window.addEventListener("storage", syncNews);
-    return () => window.removeEventListener("storage", syncNews);
+    const syncAll = () => feed.reload();
+    window.addEventListener("storage", syncAll);
+    return () => window.removeEventListener("storage", syncAll);
   }, [feed]);
 
   function handlePlayerPass(e: FormEvent) {
@@ -194,7 +236,7 @@ export default function HomePage() {
     <>
       <PageHead
         title="أكاديمية المدينة المنورة"
-        sub="المدينة المنورة • حي الروابي — أخبار الأكاديمية، الاختبارات، المعرض، وبطاقات اللاعبين والمدربين."
+        sub="المدينة المنورة • حي الروابي — أخبار الأكاديمية، أفضل لاعب، الاختبارات، المعرض، وبطاقات اللاعبين والمدربين."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/access" className="hud-btn" data-tone="sig">
@@ -227,7 +269,7 @@ export default function HomePage() {
           </div>
 
           <p className="hud-dim mb-5 text-sm leading-relaxed">
-            منصة أكاديمية المدينة المنورة — أخبار وإعلانات رسمية، اختبارات المواهب، معرض الصور، وتنظيم متكامل للفرق.
+            منصة أكاديمية المدينة المنورة — أخبار وإعلانات رسمية، تكريم أفضل لاعب، اختبارات المواهب، معرض الصور، وتنظيم متكامل للفرق.
           </p>
 
           <div className="flex flex-wrap gap-2.5">
@@ -271,15 +313,44 @@ export default function HomePage() {
         </Panel>
       </div>
 
+      {feed.data.bestPlayer && (
+        <div className="mt-6">
+          <Panel
+            title="أفضل لاعب في الأكاديمية"
+            aside={
+              <Chip tone="ok">
+                <Award className="h-3.5 w-3.5" />
+                <span>BEST PLAYER</span>
+              </Chip>
+            }
+            className="border-emerald-500/30"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-lg font-bold text-white">{feed.data.bestPlayer.name}</div>
+                <div className="hud-dim mt-0.5 text-xs">
+                  {feed.data.bestPlayer.position || "لاعب الأكاديمية"}
+                  {feed.data.bestPlayer.code ? ` • ${feed.data.bestPlayer.code}` : ""}
+                </div>
+                {feed.data.bestPlayer.note && (
+                  <p className="hud-dim mt-1.5 text-sm leading-relaxed">{feed.data.bestPlayer.note}</p>
+                )}
+              </div>
+              <Chip tone="ok">تكريم الأكاديمية</Chip>
+            </div>
+          </Panel>
+        </div>
+      )}
+
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label="الأخبار المنشورة" value={feed.data.announcements.length} tone="sig" />
+        <Stat label="المنشورات" value={feed.data.announcements.length} tone="sig" />
         <Stat label="الاختبارات" value={feed.data.trialsCount} tone="wait" />
         <Stat label="عناصر المعرض" value={feed.data.galleryCount} tone="ok" />
       </div>
 
       <div className="mt-7">
         <Panel
-          title="أخبار وإعلانات الأكاديمية"
+          title="منشورات وأخبار الأكاديمية"
           aside={
             <Chip tone="sig" live>
               <Megaphone className="h-3.5 w-3.5" />
@@ -320,7 +391,7 @@ export default function HomePage() {
           ) : (
             <div className="rounded-2xl border border-white/10 bg-black/40 p-5 text-center">
               <p className="hud-dim text-sm">
-                لا توجد أخبار منشورة حالياً. يمكن للإدارة إضافة الأخبار والإعلانات الجديدة من لوحة الإدارة.
+                لا توجد منشورات حالياً. يمكن للإدارة رفع المنشورات المهمة من لوحة الإدارة.
               </p>
             </div>
           )}
@@ -479,7 +550,7 @@ export default function HomePage() {
           ) : (
             <div className="rounded-2xl border border-white/10 bg-black/40 p-5 text-center">
               <p className="hud-dim text-sm">
-                لا توجد صور منشورة في معرض الأكاديمية حالياً. أي صور تُضاف عبر واجهة المعرض ستظهر هنا تلقائياً.
+                لا توجد صور منشورة في معرض الأكاديمية حالياً. أي صور تُضاف من الإدارة ستظهر هنا تلقائياً.
               </p>
             </div>
           )}
@@ -507,9 +578,9 @@ export default function HomePage() {
           </Link>
         </Panel>
 
-        <Panel title="مركز الإدارة والأخبار" aside={<Chip tone="wait">CONTROL CENTER</Chip>}>
+        <Panel title="مركز الإدارة" aside={<Chip tone="wait">CONTROL CENTER</Chip>}>
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            نشر وحذف أخبار وإعلانات الأكاديمية، ومتابعة إحصاءات اللاعبين والاختبارات والمعرض من لوحة الإدارة.
+            إدارة اللاعبين والمدربين والمنشورات وصور المعرض وأفضل لاعب من لوحة الإدارة.
           </p>
           <div className="flex gap-2">
             <Link href="/admin" className="hud-btn flex-1 justify-center">

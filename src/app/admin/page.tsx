@@ -1,14 +1,45 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { BellRing, Lock, LogOut, Megaphone, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Award,
+  BellRing,
+  Images,
+  Lock,
+  LogOut,
+  Megaphone,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { loadAdminStats, loadPlayers, playerLink, sendNtfy, SITE_URL, type AdminStats, type Player } from "@/lib/api";
 import { Chip, CopyButton, PageHead, Panel, Stat, useLive } from "@/components/hud";
 import {
+  COACHES_STORAGE_KEY,
+  readBestPlayer,
   readStoredAnnouncements,
+  writeBestPlayer,
   writeStoredAnnouncements,
   type AnnouncementItem,
+  type BestPlayerItem,
 } from "@/app/page";
+
+interface CoachItem {
+  id: string;
+  name: string;
+  role: string;
+  code?: string;
+}
+
+interface GalleryAdminItem {
+  id: string;
+  title: string;
+  url: string;
+  caption?: string;
+}
 
 const ADMIN_AUTH_KEY = "sma_admin_auth_v1";
 const DEFAULT_ADMIN_PIN = (process.env.NEXT_PUBLIC_ADMIN_PIN || "").trim().toUpperCase();
@@ -18,22 +49,99 @@ const EMPTY: AdminStats = {
   health: [],
 };
 
+function readCoaches(): CoachItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(COACHES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((c) => c && c.name) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCoaches(list: CoachItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(COACHES_STORAGE_KEY, JSON.stringify(list));
+  } catch {}
+}
+
 function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
   const stats = useLive(loadAdminStats, EMPTY, 30000);
   const players = useLive(loadPlayers, [] as Player[], 60000);
+
+  const [hiddenPlayerKeys, setHiddenPlayerKeys] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
   const [perm, setPerm] = useState("—");
 
+  const [coaches, setCoaches] = useState<CoachItem[]>(() => readCoaches());
+  const [coachName, setCoachName] = useState("");
+  const [coachRole, setCoachRole] = useState("مدرب فريق");
+  const [coachCode, setCoachCode] = useState("");
+  const [coachMsg, setCoachMsg] = useState("");
+
   const [newsList, setNewsList] = useState<AnnouncementItem[]>(() => readStoredAnnouncements());
   const [newsTitle, setNewsTitle] = useState("");
-  const [newsTag, setNewsTag] = useState("أخبار الأكاديمية");
+  const [newsTag, setNewsTag] = useState("منشور مهم");
   const [newsDate, setNewsDate] = useState("");
   const [newsBody, setNewsBody] = useState("");
   const [newsMsg, setNewsMsg] = useState("");
 
+  const [galleryList, setGalleryList] = useState<GalleryAdminItem[]>([]);
+  const [galTitle, setGalTitle] = useState("");
+  const [galUrl, setGalUrl] = useState("");
+  const [galCaption, setGalCaption] = useState("");
+  const [galMsg, setGalMsg] = useState("");
+
+  const [bestPlayer, setBestPlayer] = useState<BestPlayerItem | null>(() => readBestPlayer());
+  const [bpName, setBpName] = useState(() => readBestPlayer()?.name || "");
+  const [bpPosition, setBpPosition] = useState(() => readBestPlayer()?.position || "");
+  const [bpCode, setBpCode] = useState(() => readBestPlayer()?.code || "");
+  const [bpNote, setBpNote] = useState(() => readBestPlayer()?.note || "");
+  const [bpMsg, setBpMsg] = useState("");
+
+  async function loadGalleryItems() {
+    try {
+      const res = await fetch("/api/gallery", { cache: "no-store" });
+      if (!res.ok) return;
+      const raw = await res.json();
+      const arr = Array.isArray(raw)
+        ? raw
+        : Array.isArray(raw?.gallery)
+          ? raw.gallery
+          : Array.isArray(raw?.images)
+            ? raw.images
+            : Array.isArray(raw?.data)
+              ? raw.data
+              : [];
+      setGalleryList(
+        arr
+          .map((g: any, idx: number) => ({
+            id: String(g?.id ?? g?._id ?? `gal-${idx}`),
+            title: String(g?.title ?? g?.name ?? g?.caption ?? `صورة ${idx + 1}`).trim(),
+            url: String(g?.url ?? g?.image_url ?? g?.imageUrl ?? g?.src ?? g?.image ?? "").trim(),
+            caption: String(g?.description ?? g?.caption ?? g?.notes ?? "").trim() || undefined,
+          }))
+          .filter((item: GalleryAdminItem) => Boolean(item.url))
+      );
+    } catch {}
+  }
+
   useEffect(() => {
+    setCoaches(readCoaches());
     setNewsList(readStoredAnnouncements());
+    const savedBp = readBestPlayer();
+    setBestPlayer(savedBp);
+    if (savedBp) {
+      setBpName(savedBp.name || "");
+      setBpPosition(savedBp.position || "");
+      setBpCode(savedBp.code || "");
+      setBpNote(savedBp.note || "");
+    }
+    loadGalleryItems();
   }, []);
 
   useEffect(() => {
@@ -43,24 +151,68 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     else setPerm("OFF");
   }, []);
 
-  const filtered = players.data.filter((p) => {
+  const visiblePlayers = players.data.filter((p, idx) => {
+    const key = String(p.id || p.code || `${p.name}-${idx}`);
+    return !hiddenPlayerKeys.includes(key);
+  });
+
+  const filteredPlayers = visiblePlayers.filter((p) => {
     const s = q.trim().toLowerCase();
     return !s || p.name.toLowerCase().includes(s) || p.code.toLowerCase().includes(s) || p.position.toLowerCase().includes(s);
   });
+
+  async function handleDeletePlayer(player: Player, idx: number) {
+    const key = String(player.id || player.code || `${player.name}-${idx}`);
+    if (player.id) {
+      try {
+        await fetch(`/api/players?id=${encodeURIComponent(String(player.id))}`, { method: "DELETE" });
+      } catch {}
+    }
+    setHiddenPlayerKeys((prev) => [...prev, key]);
+    setNote(`تم حذف اللاعب: ${player.name}`);
+  }
+
+  function handleAddCoach(e: FormEvent) {
+    e.preventDefault();
+    const name = coachName.trim();
+    if (!name) {
+      setCoachMsg("أدخل اسم المدرب أولاً.");
+      return;
+    }
+    const item: CoachItem = {
+      id: `coach-${Date.now()}`,
+      name,
+      role: coachRole.trim() || "مدرب فريق",
+      code: coachCode.trim().toUpperCase() || undefined,
+    };
+    const updated = [item, ...coaches];
+    setCoaches(updated);
+    writeCoaches(updated);
+    setCoachName("");
+    setCoachCode("");
+    setCoachMsg("تمت إضافة المدرب إلى القائمة.");
+  }
+
+  function handleDeleteCoach(id: string) {
+    const updated = coaches.filter((c) => c.id !== id);
+    setCoaches(updated);
+    writeCoaches(updated);
+    setCoachMsg("تم حذف المدرب من القائمة.");
+  }
 
   function handleAddNews(e: FormEvent) {
     e.preventDefault();
     const title = newsTitle.trim();
     const body = newsBody.trim();
     if (!title || !body) {
-      setNewsMsg("يرجى كتابة عنوان الخبر ونص الإعلان.");
+      setNewsMsg("يرجى كتابة عنوان المنشور ونص المنشور.");
       return;
     }
     const newItem: AnnouncementItem = {
       id: `news-${Date.now()}`,
       title,
       body,
-      tag: newsTag.trim() || "أخبار الأكاديمية",
+      tag: newsTag.trim() || "منشور مهم",
       date: newsDate.trim() || "المدينة المنورة",
     };
     const updated = [newItem, ...newsList];
@@ -69,7 +221,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     setNewsTitle("");
     setNewsDate("");
     setNewsBody("");
-    setNewsMsg("تم نشر المنشور في الصفحة الرئيسية للأكاديمية.");
+    setNewsMsg("تم رفع المنشور المهم ونشره في الصفحة الرئيسية.");
   }
 
   function handleDeleteNews(id: string) {
@@ -77,6 +229,77 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     setNewsList(updated);
     writeStoredAnnouncements(updated);
     setNewsMsg("تم مسح المنشور.");
+  }
+
+  async function handleAddGallery(e: FormEvent) {
+    e.preventDefault();
+    const url = galUrl.trim();
+    if (!url) {
+      setGalMsg("يرجى إدخال رابط الصورة.");
+      return;
+    }
+    const title = galTitle.trim() || "صورة من الأكاديمية";
+    const caption = galCaption.trim() || undefined;
+    try {
+      const res = await fetch("/api/gallery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, url, image_url: url, caption, description: caption }),
+      });
+      if (res.ok) {
+        setGalTitle("");
+        setGalUrl("");
+        setGalCaption("");
+        setGalMsg("تمت إضافة الصورة إلى معرض الأكاديمية.");
+        await loadGalleryItems();
+        stats.reload();
+        return;
+      }
+    } catch {}
+    setGalleryList((prev) => [{ id: `gal-${Date.now()}`, title, url, caption }, ...prev]);
+    setGalTitle("");
+    setGalUrl("");
+    setGalCaption("");
+    setGalMsg("تمت إضافة الصورة للمعرض.");
+  }
+
+  async function handleDeleteGallery(item: GalleryAdminItem) {
+    try {
+      await fetch(`/api/gallery?id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+    } catch {}
+    setGalleryList((prev) => prev.filter((g) => g.id !== item.id));
+    stats.reload();
+    setGalMsg("تم حذف الصورة من المعرض.");
+  }
+
+  function handleSaveBestPlayer(e: FormEvent) {
+    e.preventDefault();
+    const name = bpName.trim();
+    if (!name) {
+      writeBestPlayer(null);
+      setBestPlayer(null);
+      setBpMsg("تمت إزالة أفضل لاعب.");
+      return;
+    }
+    const item: BestPlayerItem = {
+      name,
+      position: bpPosition.trim() || undefined,
+      code: bpCode.trim().toUpperCase() || undefined,
+      note: bpNote.trim() || undefined,
+    };
+    writeBestPlayer(item);
+    setBestPlayer(item);
+    setBpMsg("تم حفظ أفضل لاعب وعرضه في الصفحة الرئيسية.");
+  }
+
+  function handleClearBestPlayer() {
+    writeBestPlayer(null);
+    setBestPlayer(null);
+    setBpName("");
+    setBpPosition("");
+    setBpCode("");
+    setBpNote("");
+    setBpMsg("تم مسح بيانات أفضل لاعب.");
   }
 
   async function testNtfy() {
@@ -96,7 +319,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     <>
       <PageHead
         title="لوحة الإدارة"
-        sub="نشر ومسح منشورات الأكاديمية العامة، متابعة الإحصاءات، والبحث عن اللاعبين وأكوادهم."
+        sub="إدارة اللاعبين والمدربين، رفع المنشورات المهمة، صور الأكاديمية، وأفضل لاعب."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -105,7 +328,10 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
               onClick={() => {
                 stats.reload();
                 players.reload();
+                loadGalleryItems();
                 setNewsList(readStoredAnnouncements());
+                setCoaches(readCoaches());
+                setBestPlayer(readBestPlayer());
               }}
             >
               <RefreshCw className="h-4 w-4" />
@@ -120,20 +346,143 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <Stat label="اللاعبون" value={stats.data.counts.players ?? "—"} tone="sig" />
-        <Stat label="المنشورات" value={newsList.length} tone="ok" />
-        <Stat label="الاختبارات" value={stats.data.counts.trials ?? "—"} tone="wait" />
-        <Stat label="المعرض" value={stats.data.counts.gallery ?? "—"} />
-        <Stat label="المشرفون" value={stats.data.counts.admins ?? "—"} />
+        <Stat label="اللاعبون" value={visiblePlayers.length} tone="sig" />
+        <Stat label="المدربون" value={coaches.length} tone="ok" />
+        <Stat label="المنشورات" value={newsList.length} tone="wait" />
+        <Stat label="المعرض" value={galleryList.length} />
+        <Stat label="أفضل لاعب" value={bestPlayer ? 1 : 0} tone="ok" />
+      </div>
+
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <Panel
+          title="دليل اللاعبين وحذف اللاعبين"
+          aside={<Chip tone="ok">{filteredPlayers.length} لاعب</Chip>}
+        >
+          <div className="mb-3">
+            <label htmlFor="admin-player-search" className="sr-only">
+              بحث عن لاعب
+            </label>
+            <div className="relative flex items-center">
+              <Search className="hud-dim pointer-events-none absolute start-3 h-4 w-4" />
+              <input
+                id="admin-player-search"
+                className="hud-input ps-9 text-sm"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="ابحث بالاسم أو الكود أو المركز..."
+              />
+            </div>
+          </div>
+
+          <div className="max-h-80 overflow-y-auto">
+            {filteredPlayers.map((p, idx) => (
+              <div key={`${p.id}-${idx}`} className="hud-row gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold text-white">{p.name}</div>
+                  <div className="hud-dim text-xs">
+                    {p.position} • <span className="hud-num">{p.code}</span>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {p.code && <CopyButton text={p.code} label="الكود" small />}
+                  {p.code && <CopyButton text={playerLink(p.code)} label="الرابط" small />}
+                  <button
+                    type="button"
+                    className="hud-btn px-2.5 py-1 text-xs"
+                    data-tone="bad"
+                    onClick={() => handleDeletePlayer(p, idx)}
+                    aria-label="حذف اللاعب"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>حذف</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+            {!players.loading && filteredPlayers.length === 0 && (
+              <p className="hud-dim py-4 text-center text-xs">لا توجد نتائج مطابقة.</p>
+            )}
+          </div>
+        </Panel>
+
+        <Panel
+          title="قائمة المدربين"
+          aside={
+            <Chip tone="sig">
+              <Users className="h-3.5 w-3.5" />
+              <span>{coaches.length} مدرب</span>
+            </Chip>
+          }
+        >
+          <form onSubmit={handleAddCoach} className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input
+                className="hud-input text-sm"
+                value={coachName}
+                onChange={(e) => setCoachName(e.target.value)}
+                placeholder="اسم المدرب"
+                aria-label="اسم المدرب"
+              />
+              <input
+                className="hud-input text-sm"
+                value={coachRole}
+                onChange={(e) => setCoachRole(e.target.value)}
+                placeholder="التخصص / الفئة"
+                aria-label="تخصص المدرب"
+              />
+              <input
+                className="hud-input hud-num text-sm uppercase"
+                value={coachCode}
+                onChange={(e) => setCoachCode(e.target.value)}
+                placeholder="كود (اختياري)"
+                aria-label="كود المدرب"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="submit" className="hud-btn" data-solid="">
+                <Plus className="h-4 w-4" />
+                <span>إضافة مدرب</span>
+              </button>
+              {coachMsg && <span className="text-xs font-semibold text-emerald-400">{coachMsg}</span>}
+            </div>
+          </form>
+
+          <div className="mt-4 max-h-56 overflow-y-auto border-t border-white/10 pt-3">
+            {coaches.length > 0 ? (
+              coaches.map((c) => (
+                <div key={c.id} className="hud-row gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-white">{c.name}</div>
+                    <div className="hud-dim text-xs">
+                      {c.role}
+                      {c.code ? ` • ${c.code}` : ""}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-btn px-2.5 py-1 text-xs"
+                    data-tone="bad"
+                    onClick={() => handleDeleteCoach(c.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>حذف</span>
+                  </button>
+                </div>
+              ))
+            ) : (
+              <p className="hud-dim py-3 text-center text-xs">لم تتم إضافة مدربين بعد.</p>
+            )}
+          </div>
+        </Panel>
       </div>
 
       <div className="mt-6">
         <Panel
-          title="نشر ومسح منشورات الأكاديمية"
+          title="رفع ومسح المنشورات المهمة للأكاديمية"
           aside={
             <Chip tone="sig">
               <Megaphone className="h-3.5 w-3.5" />
-              <span>منشورات الإدارة ({newsList.length})</span>
+              <span>منشورات ({newsList.length})</span>
             </Chip>
           }
         >
@@ -141,14 +490,14 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="news-title" className="hud-dim mb-1 block text-xs font-semibold">
-                  عنوان المنشور
+                  عنوان المنشور المهم
                 </label>
                 <input
                   id="news-title"
                   className="hud-input text-sm"
                   value={newsTitle}
                   onChange={(e) => setNewsTitle(e.target.value)}
-                  placeholder="مثال: انطلاق معسكر المواهب"
+                  placeholder="مثال: موعد بداية المعسكر"
                   autoComplete="off"
                 />
               </div>
@@ -161,7 +510,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
                   className="hud-input text-sm"
                   value={newsTag}
                   onChange={(e) => setNewsTag(e.target.value)}
-                  placeholder="أخبار الأكاديمية"
+                  placeholder="منشور مهم"
                   autoComplete="off"
                 />
               </div>
@@ -190,14 +539,14 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
                 className="hud-input text-sm"
                 value={newsBody}
                 onChange={(e) => setNewsBody(e.target.value)}
-                placeholder="اكتب المنشور أو الخبر هنا..."
+                placeholder="اكتب المنشور المهم هنا..."
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button type="submit" className="hud-btn" data-solid="">
                 <Plus className="h-4 w-4" />
-                <span>نشر المنشور</span>
+                <span>رفع المنشور</span>
               </button>
               {newsMsg && (
                 <span role="status" className="text-xs font-semibold text-emerald-400">
@@ -233,19 +582,162 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
               ))
             ) : (
               <p className="hud-dim py-3 text-center text-xs">
-                لا توجد منشورات حالياً. أي منشور تضيفه سيظهر هنا ومعه زر لمسحه.
+                لا توجد منشورات حالياً. أي منشور ترفعه سيظهر هنا ومعه زر لمسحه.
               </p>
             )}
           </div>
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+        <Panel
+          title="صور الأكاديمية (المعرض)"
+          aside={
+            <Chip tone="sig">
+              <Images className="h-3.5 w-3.5" />
+              <span>{galleryList.length} صورة</span>
+            </Chip>
+          }
+        >
+          <form onSubmit={handleAddGallery} className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                className="hud-input text-sm"
+                value={galTitle}
+                onChange={(e) => setGalTitle(e.target.value)}
+                placeholder="عنوان الصورة"
+                aria-label="عنوان الصورة"
+              />
+              <input
+                className="hud-input hud-num text-sm"
+                value={galUrl}
+                onChange={(e) => setGalUrl(e.target.value)}
+                placeholder="رابط الصورة https://..."
+                aria-label="رابط الصورة"
+                dir="ltr"
+              />
+            </div>
+            <input
+              className="hud-input text-sm"
+              value={galCaption}
+              onChange={(e) => setGalCaption(e.target.value)}
+              placeholder="وصف قصير للصورة (اختياري)"
+              aria-label="وصف الصورة"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="submit" className="hud-btn" data-solid="">
+                <Plus className="h-4 w-4" />
+                <span>إضافة صورة للمعرض</span>
+              </button>
+              {galMsg && <span className="text-xs font-semibold text-emerald-400">{galMsg}</span>}
+            </div>
+          </form>
+
+          <div className="mt-4 max-h-56 overflow-y-auto border-t border-white/10 pt-3">
+            {galleryList.length > 0 ? (
+              galleryList.map((g) => (
+                <div key={g.id} className="hud-row gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-semibold text-white">{g.title}</div>
+                    <div className="hud-dim truncate text-xs" dir="ltr">
+                      {g.url}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="hud-btn px-2.5 py-1 text-xs"
+                    data-tone="bad"
+                    onClick={() => handleDeleteGallery(g)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>حذف</span>
+                  </button>
+                </div>
+              ))
+            ) : (
+              <p className="hud-dim py-3 text-center text-xs">لا توجد صور في المعرض حالياً.</p>
+            )}
+          </div>
+        </Panel>
+
+        <Panel
+          title="أفضل لاعب في الأكاديمية"
+          aside={
+            <Chip tone="ok">
+              <Award className="h-3.5 w-3.5" />
+              <span>BEST PLAYER</span>
+            </Chip>
+          }
+        >
+          <form onSubmit={handleSaveBestPlayer} className="grid gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                className="hud-input text-sm"
+                value={bpName}
+                onChange={(e) => setBpName(e.target.value)}
+                placeholder="اسم أفضل لاعب"
+                aria-label="اسم أفضل لاعب"
+              />
+              <input
+                className="hud-input text-sm"
+                value={bpPosition}
+                onChange={(e) => setBpPosition(e.target.value)}
+                placeholder="المركز (مثال: مهاجم)"
+                aria-label="مركز أفضل لاعب"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input
+                className="hud-input hud-num text-sm uppercase"
+                value={bpCode}
+                onChange={(e) => setBpCode(e.target.value)}
+                placeholder="كود اللاعب (مثال: SMA-2001)"
+                aria-label="كود أفضل لاعب"
+              />
+              <input
+                className="hud-input text-sm"
+                value={bpNote}
+                onChange={(e) => setBpNote(e.target.value)}
+                placeholder="سبب التكريم أو الأداء المميز"
+                aria-label="ملاحظة أفضل لاعب"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2">
+                <button type="submit" className="hud-btn" data-solid="">
+                  <Award className="h-4 w-4" />
+                  <span>حفظ أفضل لاعب</span>
+                </button>
+                {bestPlayer && (
+                  <button type="button" className="hud-btn" data-tone="bad" onClick={handleClearBestPlayer}>
+                    <Trash2 className="h-4 w-4" />
+                    <span>مسح</span>
+                  </button>
+                )}
+              </div>
+              {bpMsg && <span className="text-xs font-semibold text-emerald-400">{bpMsg}</span>}
+            </div>
+          </form>
+
+          {bestPlayer && (
+            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-black/45 p-3.5">
+              <div className="font-bold text-white">{bestPlayer.name}</div>
+              <div className="hud-dim text-xs">
+                {bestPlayer.position || "لاعب الأكاديمية"}
+                {bestPlayer.code ? ` • ${bestPlayer.code}` : ""}
+              </div>
+              {bestPlayer.note && <p className="hud-dim mt-1 text-xs">{bestPlayer.note}</p>}
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <div className="mt-6">
         <Panel
           title="حالة الواجهات والتنبيهات"
           aside={<Chip tone="sig">Push: {perm}</Chip>}
         >
-          <div className="grid gap-2">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {stats.data.health.map((h) => (
               <div key={h.path} className="hud-row">
                 <span className="hud-num text-xs text-zinc-200" dir="ltr">
@@ -265,47 +757,6 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
               <span className="hud-dim text-xs" role="status">
                 {note}
               </span>
-            )}
-          </div>
-        </Panel>
-
-        <Panel
-          title="دليل اللاعبين والروابط"
-          aside={<Chip tone="ok">{filtered.length} لاعب</Chip>}
-        >
-          <div className="mb-3">
-            <label htmlFor="admin-player-search" className="sr-only">
-              بحث عن لاعب
-            </label>
-            <div className="relative flex items-center">
-              <Search className="hud-dim pointer-events-none absolute start-3 h-4 w-4" />
-              <input
-                id="admin-player-search"
-                className="hud-input ps-9 text-sm"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="ابحث بالاسم أو الكود أو المركز..."
-              />
-            </div>
-          </div>
-
-          <div className="max-h-80 overflow-y-auto">
-            {filtered.map((p, idx) => (
-              <div key={`${p.id}-${idx}`} className="hud-row">
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-white">{p.name}</div>
-                  <div className="hud-dim text-xs">
-                    {p.position} • <span className="hud-num">{p.code}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {p.code && <CopyButton text={p.code} label="الكود" small />}
-                  {p.code && <CopyButton text={playerLink(p.code)} label="الرابط" small />}
-                </div>
-              </div>
-            ))}
-            {!players.loading && filtered.length === 0 && (
-              <p className="hud-dim py-4 text-center text-xs">لا توجد نتائج مطابقة.</p>
             )}
           </div>
         </Panel>
