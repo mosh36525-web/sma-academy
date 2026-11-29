@@ -449,6 +449,45 @@ export default function CoachPage() {
     const updated: MatchCallup = { ...callup, expired: true };
     setSentCallups((prev) => prev.map((item) => (item.id === callup.id ? updated : item)));
     await saveCallups([updated, ...sentCallups.filter((item) => item.id !== updated.id)]);
+
+    try {
+      const pids = Array.from(new Set(callup.selectedPlayerIds ?? callup.playerIds ?? []));
+      const matchLabel = callup.matchTitle || callup.opponent || "مباراة";
+      const originBase = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+      await Promise.allSettled(
+        pids.map(async (pid) => {
+          const cleanPid = String(pid).trim();
+          const pMatch = players.find((pl) => String(pl.id).trim() === cleanPid) as any;
+          const rawTopicSrc = String(
+            pMatch?.ntfyTopic || pMatch?.ntfy_topic || pMatch?.accessCode || pMatch?.access_code || pMatch?.code || cleanPid
+          ).trim();
+          const cleanedTopic = rawTopicSrc
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "");
+          const targetTopic = cleanedTopic ? (cleanedTopic.startsWith("sma-") ? cleanedTopic : `sma-player-${cleanedTopic}`) : "";
+          const codeParam = encodeURIComponent(String(pMatch?.accessCode || pMatch?.access_code || pMatch?.code || cleanPid).trim());
+          const playerUrl = codeParam ? `${originBase}/player?code=${codeParam}` : `${originBase}/player`;
+
+          await fetch("/api/ntfy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...(targetTopic ? { topic: targetTopic } : {}),
+              title: "Almadinah Academy Callup Closed",
+              message: `تم إنهاء/إغلاق استدعاء (${matchLabel}) بواسطة الجهاز الفني.`,
+              url: playerUrl,
+              actionLabel: "فتح بطاقة اللاعب",
+              priority: "default",
+            }),
+          });
+        })
+      );
+    } catch {
+      // ignore ntfy network error
+    }
+
     setNotice(`تم إنهاء استدعاء "${callup.matchTitle || callup.opponent || "مباراة"}" وإخفاؤه من عند اللاعبين.`);
   };
 
