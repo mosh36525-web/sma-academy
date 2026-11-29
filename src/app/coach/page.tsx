@@ -251,11 +251,11 @@ export default function CoachPage() {
       const title = String(targetCallup.matchTitle || targetCallup.opponent || "استدعاء مباراة").trim();
       const dateStr = String(targetCallup.matchDate || targetCallup.matchTime || "").trim();
       const venueStr = String(targetCallup.location || targetCallup.venue || "ملعب الأكاديمية").trim();
-      const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://sma-academy.vercel.app";
+      const origin = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://almadinah-academy.vercel.app";
       const playerPortalUrl = `${origin}/player`;
 
       const lines = [
-        `⚽ *استدعاء مباراة — أكاديمية SMA*`,
+        `⚽ *استدعاء مباراة — Almadinah Academy*`,
         `🏆 *اللقاء:* ${title}`,
         dateStr ? `📅 *الموعد:* ${dateStr}` : "",
         `📍 *الملعب:* ${venueStr}`,
@@ -290,7 +290,7 @@ export default function CoachPage() {
       }
 
       const matchLabel = targetCallup.matchTitle || targetCallup.opponent || "استدعاء مباراة";
-      const originBase = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+      const originBase = typeof window !== "undefined" ? window.location.origin : "https://almadinah-academy.vercel.app";
       await Promise.allSettled(
         pendingIds.map(async (pid) => {
           const cleanPid = String(pid).trim();
@@ -369,7 +369,7 @@ export default function CoachPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "send",
-          title: "اختبار إشعار - أكاديمية SMA",
+          title: "اختبار إشعار - Almadinah Academy",
           body: "إشعار تجريبي للتأكد من عمل Web Push + VAPID بنجاح.",
           url: "/player",
         }),
@@ -453,7 +453,7 @@ export default function CoachPage() {
     try {
       const pids = Array.from(new Set(callup.selectedPlayerIds ?? callup.playerIds ?? []));
       const matchLabel = callup.matchTitle || callup.opponent || "مباراة";
-      const originBase = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+      const originBase = typeof window !== "undefined" ? window.location.origin : "https://almadinah-academy.vercel.app";
       await Promise.allSettled(
         pids.map(async (pid) => {
           const cleanPid = String(pid).trim();
@@ -546,7 +546,7 @@ export default function CoachPage() {
           ? ` | خطأ: ${pushData.errors[0].statusCode || ""} ${pushData.errors[0].message || ""}`.trim()
           : "";
       try {
-        const originUrl = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+        const originUrl = typeof window !== "undefined" ? window.location.origin : "https://almadinah-academy.vercel.app";
         const playerLink = `${originUrl}/player`;
         const venueText = newCallup.location || newCallup.venue || "ملعب الأكاديمية";
         const timeText = [newCallup.matchDate, newCallup.matchTime].filter(Boolean).join(" - ");
@@ -600,7 +600,7 @@ export default function CoachPage() {
     setOpponent("");
     setSelectedSquad([]);
     setNotice("تم إرسال استدعاء المباراة للاعبين المختارين ✓");
-    triggerStrongCallupAlert("استدعاء جديد من أكاديمية SMA", "تم إرسال استدعاء مباراة ضد  في  الساعة ");
+    triggerStrongCallupAlert("استدعاء جديد من Almadinah Academy", "تم إرسال استدعاء مباراة ضد  في  الساعة ");
     setTimeout(() => setNotice(""), 3000);
   };
 

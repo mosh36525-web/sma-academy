@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createRequire } from "node:module";
 import { initDatabase, pool } from "@/lib/db";
 
@@ -101,7 +101,7 @@ async function listSubscriptions(): Promise<PushSubItem[]> {
 function configureVapid(): boolean {
   const pubKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privKey = process.env.VAPID_PRIVATE_KEY;
-  const subject = process.env.VAPID_SUBJECT || "mailto:admin@sma-academy.local";
+  const subject = process.env.VAPID_SUBJECT || "mailto:admin@almadinah-academy.local";
   if (!pubKey || !privKey) return false;
   webpush.setVapidDetails(subject, pubKey, privKey);
   return true;
@@ -195,7 +195,7 @@ export async function POST(req: NextRequest) {
     };
 
     if (body.action === "send") {
-      const title = body.title || "استدعاء مباراة - أكاديمية SMA";
+      const title = body.title || "استدعاء مباراة - Almadinah Academy";
       const msgBody = body.body || "تم إرسال استدعاء جديد، يرجى تأكيد الحضور أو الاعتذار.";
       const url = body.url || "/player";
       const errors: Array<{ endpoint: string; statusCode: number; message: string }> = [];
