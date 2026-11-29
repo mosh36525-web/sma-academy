@@ -167,7 +167,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <section className="relative overflow-hidden py-16 md:py-24 px-4">
+      <section className="relative overflow-hidden scifi-grid py-16 md:py-24 px-4">
         <img
           src={HERO_IMAGE}
           alt="ملعب Almadinah Academy"
@@ -176,10 +176,15 @@ export default function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-b from-[#2A080C]/85 via-[#0F172A]/90 to-[#0B1120]" />
 
         <div className="relative max-w-5xl mx-auto text-center space-y-6">
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs md:text-sm font-bold">
-            <MapPin className="w-4 h-4" />
-            المدينة المنورة • حي الروابي
-          </span>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs md:text-sm font-bold">
+              <MapPin className="w-4 h-4" />
+              المدينة المنورة • حي الروابي
+            </span>
+            <span className="scifi-badge inline-flex items-center px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/35 text-emerald-300 text-[11px] md:text-xs font-extrabold">
+              ALMADINAH TACTICAL GRID • SCI-FI HUD
+            </span>
+          </div>
 
           <h2 className="text-3xl md:text-5xl font-black text-white leading-tight">
             نصنع نجوم المستقبل في{" "}
