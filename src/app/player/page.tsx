@@ -169,7 +169,25 @@ export default function PlayerPage() {
     }
   };
 
-  const handleEnableNotifications = async () => {
+    const requestAndSubscribePush = async (targetPlayerId?: string) => {
+    if (typeof window === "undefined") return false;
+    if (!("Notification" in window)) {
+      setPushNotice("المتصفح الحالي لا يدعم الإشعارات.");
+      return false;
+    }
+    const perm = Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === "granted") {
+      return await subscribePlayerToPush(targetPlayerId);
+    }
+    if (perm === "denied") {
+      setPushNotice("إذن الإشعارات مرفوض في المتصفح؛ فعّله من إعدادات الموقع.");
+    }
+    return false;
+  };
+const handleEnableNotifications = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;
     const perm = await Notification.requestPermission();
     setNotifPermission(perm);
@@ -237,6 +255,7 @@ export default function PlayerPage() {
     if (typeof window !== "undefined") {
       if (rememberMe) { localStorage.setItem("sma_player_code", clean); } else { localStorage.removeItem("sma_player_code"); }
     }
+    void requestAndSubscribePush(match.id);
   };
 
   const handleLogoutCode = () => {
@@ -570,6 +589,7 @@ export default function PlayerPage() {
     </div>
   );
 }
+
 
 
 
