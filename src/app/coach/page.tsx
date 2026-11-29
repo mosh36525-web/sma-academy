@@ -691,7 +691,7 @@ export default function CoachPage() {
                 const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
                 const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
                 return (
-                  <div key={c.id} className="bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/30 rounded-2xl p-4 space-y-3 shadow-md shadow-black/20 transition">
+                  <div key={c.id} className="scifi-panel hover:border-emerald-400/40 rounded-2xl p-4 space-y-3 transition">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                         مؤكد: {confirmedCount}
@@ -976,7 +976,7 @@ export default function CoachPage() {
                 const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
                 const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
                 return (
-                  <div key={c.id} className="bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/30 rounded-2xl p-4 space-y-3 shadow-md shadow-black/20 transition">
+                  <div key={c.id} className="scifi-panel hover:border-emerald-400/40 rounded-2xl p-4 space-y-3 transition">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
                       <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                         مؤكد: {confirmedCount}

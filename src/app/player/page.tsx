@@ -491,7 +491,7 @@ const handleEnableNotifications = async () => {
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto bg-gradient-to-br from-slate-900/95 via-slate-900/85 to-slate-950 border border-slate-800/90 hover:border-emerald-500/25 rounded-2xl p-5 md:p-6 shadow-lg shadow-black/25 flex flex-wrap items-center justify-between gap-4 transition">
+      <div className="max-w-5xl mx-auto scifi-panel rounded-2xl p-5 md:p-6 flex flex-wrap items-center justify-between gap-4 transition">
         <div className="flex items-center gap-4">
           {player.avatarUrl ? (
             <img
