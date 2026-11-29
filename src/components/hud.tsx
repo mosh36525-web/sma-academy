@@ -61,46 +61,44 @@ export function StatusChip({ status }: { status: RStatus }) {
 export function SystemBar() {
   const path = usePathname();
   const [api, setApi] = useState<"check" | "ok" | "down">("check");
-  const [push, setPush] = useState("—");
-  const [clock, setClock] = useState("");
 
   useEffect(() => {
     let alive = true;
     fetch("/api/callups", { cache: "no-store" })
       .then((r) => { if (alive) setApi(r.ok ? "ok" : "down"); })
       .catch(() => { if (alive) setApi("down"); });
-    if (typeof Notification === "undefined") setPush("غير مدعومة");
-    else setPush(Notification.permission === "granted" ? "مفعّلة" : Notification.permission === "denied" ? "محظورة" : "غير مفعّلة");
-    const tick = () =>
-      setClock(new Date().toLocaleTimeString("ar-SA-u-nu-latn", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }));
-    tick();
-    const id = setInterval(tick, 30000);
-    return () => { alive = false; clearInterval(id); };
+    return () => { alive = false; };
   }, []);
 
   return (
     <header className="hud-top">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
         <Link href="/" className="flex items-center gap-3">
           <span className="hud-logo" aria-hidden>AA</span>
           <span className="leading-tight">
-            <b className="hud-num block text-base">Almadinah Academy</b>
+            <b className="block text-sm font-bold sm:text-base">Almadinah Academy</b>
             <span className="hud-dim text-xs">المدينة المنورة • حي الروابي</span>
           </span>
         </Link>
-        <nav className="hud-nav order-3 w-full md:order-none md:w-auto md:flex-1" aria-label="التنقل">
+
+        <nav className="hud-nav hidden md:flex" aria-label="التنقل">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} aria-current={path === n.href ? "page" : undefined}>{n.label}</Link>
           ))}
         </nav>
-        <div className="ms-auto flex flex-wrap items-center gap-2">
-          <Chip tone={api === "ok" ? "ok" : api === "down" ? "bad" : "wait"} live={api === "ok"}>
-            {api === "ok" ? "المنظومة متصلة" : api === "down" ? "المنظومة غير متاحة" : "جارٍ الفحص"}
-          </Chip>
-          <Chip tone={push === "مفعّلة" ? "ok" : "wait"}>التنبيهات: {push}</Chip>
-          {clock && <span className="hud-chip"><span className="hud-num">{clock}</span></span>}
-        </div>
+
+        <Chip tone={api === "ok" ? "ok" : api === "down" ? "bad" : "wait"} live={api === "ok"}>
+          {api === "ok" ? "متصل" : api === "down" ? "غير متاح" : "فحص"}
+        </Chip>
       </div>
+
+      <nav className="hud-nav flex border-t border-slate-800/70 px-4 py-1.5 md:hidden" aria-label="التنقل للموبايل">
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href} className="flex-1 justify-center" aria-current={path === n.href ? "page" : undefined}>
+            {n.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
@@ -109,8 +107,8 @@ export function Footer() {
   return (
     <footer className="hud-foot">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4">
-        <span>Almadinah Academy • المدينة المنورة • حي الروابي</span>
-        <a href={SITE_URL} className="hud-num">almadinah-academy.vercel.app</a>
+        <span>Almadinah Academy • المدينة المنورة — حي الروابي</span>
+        <a href={SITE_URL} className="hud-num hover:text-emerald-400">almadinah-academy.vercel.app</a>
       </div>
     </footer>
   );
@@ -118,7 +116,7 @@ export function Footer() {
 
 export function PageHead({ title, sub, aside }: { title: string; sub?: string; aside?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold md:text-3xl">{title}</h1>
         {sub && <p className="hud-dim mt-1 text-sm">{sub}</p>}
@@ -155,7 +153,7 @@ export function Ring({ value, label }: { value: number; label: string }) {
   return (
     <div className="hud-ring" style={{ "--p": value } as CSSProperties} role="img" aria-label={`${label} ${value}%`}>
       <div className="text-center">
-        <div className="hud-num text-4xl font-bold">{value}%</div>
+        <div className="hud-num text-3xl font-bold text-emerald-400">{value}%</div>
         <div className="hud-dim text-xs">{label}</div>
       </div>
     </div>
