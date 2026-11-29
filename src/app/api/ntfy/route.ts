@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "نص الرسالة مطلوب" }, { status: 400 });
     }
 
-    const fullText = url ? `${message}\nالعدّاد الحي وبطاقة اللاعب: ${url}` : message;
+    const fullText = url ? `${message}\nبطاقة اللاعب وتأكيد الحضور: ${url}` : message;
     const utf8Bytes = new TextEncoder().encode(fullText);
 
     const headers: Record<string, string> = {
