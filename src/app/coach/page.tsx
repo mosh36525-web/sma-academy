@@ -23,6 +23,17 @@ import {
   savePlayers,
 } from "@/lib/academyStore";
 
+function buildPlayerTopic(player: any, fallbackId: string): string {
+  const explicit = String(player?.ntfyTopic || player?.ntfy_topic || "").trim();
+  const sourceCode = explicit || String(player?.accessCode || player?.access_code || player?.code || fallbackId || "").trim();
+  const cleaned = sourceCode
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return cleaned ? (cleaned.startsWith("sma-") ? cleaned : `sma-player-${cleaned}`) : "";
+}
+
 export default function CoachPage() {
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
   const [coaches, setCoaches] = useState<CoachRecord[]>([]);
@@ -475,7 +486,7 @@ export default function CoachPage() {
               | (typeof players)[number] & { ntfyTopic?: string; ntfy_topic?: string }
               | undefined;
             const playerName = matchedPlayer?.name ? matchedPlayer.name.trim() : `لاعب (${pid})`;
-            const customTopic = String(matchedPlayer?.ntfyTopic || matchedPlayer?.ntfy_topic || "").trim();
+            const customTopic = buildPlayerTopic(matchedPlayer, pid);
 
             const playerMsg = [
               `يا كابتن ${playerName}، تم استدعاؤك لمباراة: ${newCallup.matchTitle || opponent.trim()}`,
