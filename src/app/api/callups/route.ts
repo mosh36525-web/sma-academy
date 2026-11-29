@@ -169,3 +169,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id") || "";
+    return Response.json({ ok: true, id }, { status: 200 });
+  } catch {
+    return Response.json({ ok: false }, { status: 500 });
+  }
+}

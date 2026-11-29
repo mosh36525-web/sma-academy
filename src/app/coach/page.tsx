@@ -1,6 +1,7 @@
 "use client";
 
 
+import { CallupsStudio } from "@/components/callups-studio";
 declare global { interface Window { __SMA_REMEMBER__?: { getSaved: (k: string) => string; getRemember: (k: string) => boolean; set: (k: string, v: string, r: boolean) => void }; } }
 
 // Auto-remember helper injected for coach / access / player portals
@@ -174,6 +175,7 @@ function CoachDashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
+      <div className="mb-6"><CallupsStudio /></div>
       <PageHead
         title="لوحة المدرب"
         sub="متابعة جاهزية الاستدعاءات النشطة وإرسال التنبيهات — تحديث تلقائي كل 5 ثوانٍ."

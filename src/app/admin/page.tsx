@@ -1,5 +1,6 @@
 "use client";
 
+import { CallupsStudio } from "@/components/callups-studio";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Award,
@@ -1046,6 +1047,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
         </Panel>
       </div>
 
+      <div className="mt-6"><CallupsStudio compact /></div>
       <div className="mt-6">
         <Panel
           title="حالة الواجهات والتنبيهات"
