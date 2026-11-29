@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import MatchCountdownBar from "@/components/MatchCountdownBar";
 import React, { useEffect, useRef, useState } from "react";
@@ -18,6 +18,26 @@ import {
   loadPlayers,
   savePlayers,
 } from "@/lib/academyStore";
+
+function resolvePlayerTopic(p: any, fallbackCode?: string): string {
+  const raw = String(
+    p?.ntfyTopic ||
+      p?.ntfy_topic ||
+      p?.accessCode ||
+      p?.access_code ||
+      p?.code ||
+      fallbackCode ||
+      p?.id ||
+      "sma-2006"
+  ).trim();
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  const base = cleaned || "sma-2006";
+  return base.startsWith("sma-") ? base : `sma-player-${base}`;
+}
 
 export default function PlayerPage() {
   const [players, setPlayers] = useState<PlayerRecord[]>([]);
@@ -607,6 +627,37 @@ const handleEnableNotifications = async () => {
           </div>
         </div>
       </div>
+
+            {/* بطاقة تفعيل إشعارات ntfy السهلة للاعب */}
+      {(unlocked || player) && (
+        <div className="mt-4 p-4 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 text-white">
+          <div className="text-sm font-bold mb-1">إشعارات الاستدعاء الفورية (ntfy)</div>
+          <div className="text-xs opacity-85 mb-3">
+            قناة كودك: <strong dir="ltr">{resolvePlayerTopic(player, codeInput || selectedId)}</strong>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`ntfy://ntfy.sh/${encodeURIComponent(resolvePlayerTopic(player, codeInput || selectedId))}`}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+            >
+              تفعيل الإشعارات في ntfy
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                const topicVal = resolvePlayerTopic(player, codeInput || selectedId);
+                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                  void navigator.clipboard.writeText(topicVal);
+                  setToastMsg("تم نسخ اسم القناة");
+                }
+              }}
+              className="px-3 py-2 rounded-xl border border-white/20 hover:bg-white/10 text-xs font-semibold transition"
+            >
+              نسخ اسم القناة
+            </button>
+          </div>
+        </div>
+      )}
 
       {toastMsg && (
         <div className="fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl bg-emerald-600/95 text-white text-xs font-bold shadow-2xl border border-emerald-400/40 transition-all">
