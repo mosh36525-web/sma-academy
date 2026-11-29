@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import MatchCountdownBar from "@/components/MatchCountdownBar";
 import React, { useEffect, useRef, useState } from "react";
 import PwaStatusBar from "../../components/PwaStatusBar";
 import {
@@ -267,6 +268,12 @@ const handleEnableNotifications = async () => {
   };
 
   const player = players.find((p) => p.id === selectedId);
+  const playerCallups = callups.filter((item) => {
+    if (item.expired) return false;
+    if (!player) return false;
+    const ids = item.selectedPlayerIds ?? item.playerIds ?? [];
+    return ids.map((x) => String(x).trim()).includes(String(player.id).trim());
+  });
     useEffect(() => {
     if (!player) return;
     const checkLatest = async () => {
@@ -334,8 +341,8 @@ const handleEnableNotifications = async () => {
 
   if (loading) {
     return (
-      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
-      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
+    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+<div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4 animate-pulse">
           <div className="h-5 w-40 bg-slate-800 rounded-lg" />
           <div className="h-4 w-64 bg-slate-800/80 rounded-lg" />
@@ -348,8 +355,8 @@ const handleEnableNotifications = async () => {
 
   if (!unlocked || !player) {
     return (
-      <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
-      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
+    <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 flex items-center justify-center p-4">
+<div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between">
             <div>
@@ -409,7 +416,27 @@ const handleEnableNotifications = async () => {
 
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B1120] text-slate-100 p-4 md:p-8 space-y-6">
-      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
+      {/* MATCH_COUNTDOWN_BAR */}
+      {player && playerCallups.length > 0 && (
+        <div className="space-y-3">
+          {playerCallups.slice(0, 2).map((c) => (
+            <MatchCountdownBar
+              key={c.id}
+              callup={{
+                id: c.id,
+                matchTitle: c.matchTitle,
+                opponent: c.opponent,
+                matchDate: c.matchDate,
+                matchTime: c.matchTime,
+                venue: c.location || c.venue,
+                expired: c.expired,
+                responseStatus: c.responses?.[player.id] || "PENDING",
+              }}
+            />
+          ))}
+        </div>
+      )}
+<div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
           <h1 className="text-xl md:text-2xl font-black text-white">بطاقة اللاعب • أكاديمية المدينة</h1>
@@ -509,7 +536,7 @@ const handleEnableNotifications = async () => {
             if (!isExpiredSub && !isExpiringSub) return null;
 
             return (
-              <div
+    <div
                 role="alert"
                 aria-label="تنبيه الاشتراك الشهري"
                 className={`mt-3 rounded-2xl border p-4 text-xs font-bold flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 ${
@@ -518,7 +545,7 @@ const handleEnableNotifications = async () => {
                     : "bg-amber-500/15 border-amber-500/40 text-amber-200"
                 }`}
               >
-      <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
+<div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                 <div className="space-y-1">
                   <div className="text-sm font-extrabold">
                     {isExpiredSub
@@ -589,6 +616,13 @@ const handleEnableNotifications = async () => {
     </div>
   );
 }
+
+
+
+
+
+
+
 
 
 

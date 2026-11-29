@@ -107,11 +107,69 @@ function configureVapid(): boolean {
   return true;
 }
 
+async function sendViaOneSignal(params: {
+  title: string;
+  body: string;
+  url: string;
+  targetPlayerIds?: string[];
+}): Promise<{ ok: boolean; sent: number; error?: string }> {
+  const appId = process.env.ONESIGNAL_APP_ID || process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID;
+  const restKey = process.env.ONESIGNAL_REST_API_KEY;
+  if (!appId || !restKey) {
+    return { ok: false, sent: 0, error: "OneSignal credentials not configured" };
+  }
+
+  const payload: Record<string, unknown> = {
+    app_id: appId,
+    headings: { ar: params.title, en: params.title },
+    contents: { ar: params.body, en: params.body },
+    url: params.url,
+  };
+
+  if (Array.isArray(params.targetPlayerIds) && params.targetPlayerIds.length > 0) {
+    payload.include_aliases = { external_id: params.targetPlayerIds };
+    payload.target_channel = "push";
+  } else {
+    payload.included_segments = ["All"];
+  }
+
+  const res = await fetch("https://api.onesignal.com/notifications", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      Authorization: `Key ${restKey}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | { id?: string; recipients?: number; errors?: unknown }
+    | null;
+
+  if (!res.ok) {
+    return {
+      ok: false,
+      sent: 0,
+      error: data?.errors ? JSON.stringify(data.errors) : `OneSignal HTTP ${res.status}`,
+    };
+  }
+
+  return {
+    ok: true,
+    sent: Number(data?.recipients ?? 1),
+  };
+}
+
 export async function GET() {
   try {
     const subs = await listSubscriptions();
+    const oneSignalConfigured = Boolean(
+      (process.env.ONESIGNAL_APP_ID || process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID) &&
+        process.env.ONESIGNAL_REST_API_KEY
+    );
     return NextResponse.json({
       ok: true,
+      oneSignalConfigured,
       vapidConfigured: Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
       subscribersCount: subs.length,
     });
@@ -137,19 +195,52 @@ export async function POST(req: NextRequest) {
     };
 
     if (body.action === "send") {
+      const title = body.title || "استدعاء مباراة - أكاديمية SMA";
+      const msgBody = body.body || "تم إرسال استدعاء جديد، يرجى تأكيد الحضور أو الاعتذار.";
+      const url = body.url || "/player";
+      const errors: Array<{ endpoint: string; statusCode: number; message: string }> = [];
+
+      const oneSignalResult = await sendViaOneSignal({
+        title,
+        body: msgBody,
+        url,
+        targetPlayerIds: body.targetPlayerIds,
+      }).catch((err: unknown) => ({
+        ok: false,
+        sent: 0,
+        error: err instanceof Error ? err.message : "OneSignal request failed",
+      }));
+
+      if (oneSignalResult.ok) {
+        return NextResponse.json({
+          ok: true,
+          provider: "onesignal",
+          sent: oneSignalResult.sent,
+          total: Math.max(oneSignalResult.sent, body.targetPlayerIds?.length || 1),
+          errors,
+        });
+      }
+
+      if (oneSignalResult.error && oneSignalResult.error !== "OneSignal credentials not configured") {
+        errors.push({
+          endpoint: "onesignal",
+          statusCode: 502,
+          message: String(oneSignalResult.error).slice(0, 200),
+        });
+      }
+
       if (!configureVapid()) {
         return NextResponse.json(
-          { ok: false, error: "VAPID keys are not configured." },
+          {
+            ok: false,
+            error: oneSignalResult.error || "VAPID keys and OneSignal credentials are not configured.",
+            errors,
+          },
           { status: 400 }
         );
       }
 
-      const payload = JSON.stringify({
-        title: body.title || "استدعاء مباراة - أكاديمية SMA",
-        body: body.body || "تم إرسال استدعاء جديد، يرجى تأكيد الحضور أو الاعتذار.",
-        url: body.url || "/player",
-      });
-
+      const payload = JSON.stringify({ title, body: msgBody, url });
       const allSubs = await listSubscriptions();
       const targets =
         Array.isArray(body.targetPlayerIds) && body.targetPlayerIds.length > 0
@@ -161,7 +252,6 @@ export async function POST(req: NextRequest) {
           : allSubs;
 
       let sent = 0;
-      const errors: Array<{ endpoint: string; statusCode: number; message: string }> = [];
       for (const sub of targets) {
         try {
           const cleanSub: Record<string, unknown> = {
@@ -195,7 +285,13 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      return NextResponse.json({ ok: true, sent, total: targets.length, errors });
+      return NextResponse.json({
+        ok: true,
+        provider: "web-push",
+        sent,
+        total: targets.length,
+        errors,
+      });
     }
 
     const sub = body.subscription;
@@ -224,5 +320,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-
-
