@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { Shell } from "@/components/hud";
+import { Footer, SystemBar } from "@/components/hud";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -33,7 +33,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable} ${mono.variable} dark`}>
       <body className="min-h-dvh w-full overflow-x-hidden antialiased selection:bg-red-600/35 selection:text-white">
-        <Shell>{children}</Shell>
+        <div className="flex min-h-dvh flex-col">
+          <SystemBar />
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+          <Footer />
+        </div>
       </body>
     </html>
   );
