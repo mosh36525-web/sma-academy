@@ -210,21 +210,21 @@ export default function HomePage() {
       </section>
 
       <section className="max-w-6xl mx-auto px-4 -mt-8 relative z-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-[#111827] border border-red-950/50 rounded-2xl p-6 shadow-2xl">
-          <div className="text-center">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-900/90 backdrop-blur-md border border-slate-800/90 hover:border-emerald-500/25 rounded-2xl p-6 shadow-2xl shadow-black/40 transition">
+          <div className="text-center rounded-xl bg-slate-950/60 border border-slate-800/70 p-3">
             <p className="text-2xl md:text-3xl font-black text-amber-400">1434هـ</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">تأسيس الأكاديمية</p>
           </div>
-          <div className="text-center">
+          <div className="text-center rounded-xl bg-slate-950/60 border border-slate-800/70 p-3">
             <p className="text-2xl md:text-3xl font-black text-emerald-400">{livePlayersCount}</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">لاعب وموهبة</p>
           </div>
-          <div className="text-center">
+          <div className="text-center rounded-xl bg-slate-950/60 border border-slate-800/70 p-3">
             <p className="text-2xl md:text-3xl font-black text-white">{liveCoachesCount}</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">مدرب ومشرف معتمد</p>
           </div>
-          <div className="text-center">
-            <p className="text-2xl md:text-3xl font-black text-red-400">10/10</p>
+          <div className="text-center rounded-xl bg-slate-950/60 border border-slate-800/70 p-3">
+            <p className="text-2xl md:text-3xl font-black text-emerald-300">10/10</p>
             <p className="text-xs md:text-sm text-slate-400 mt-1">متابعة وتقييم مستمر</p>
           </div>
         </div>
