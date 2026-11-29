@@ -1,10 +1,47 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Calendar, CheckCircle2, MapPin, XCircle } from "lucide-react";
+import { Calendar, CheckCircle2, Clock, MapPin, XCircle } from "lucide-react";
 import { loadCallups, loadPlayers, respondToCallup, type Callup, type Player, type RStatus } from "@/lib/api";
 import { AcademyEmblem, Chip, CopyButton, PageHead, Panel, StatusChip, useLive } from "@/components/hud";
+
+function parseMatchTarget(whenStr: string): number | null {
+  if (!whenStr) return null;
+  const cleaned = whenStr.replace(/[^\d/:-\sT]/g, " ").trim();
+  const parsed = Date.parse(cleaned);
+  if (!Number.isNaN(parsed)) return parsed;
+
+  const timeMatch = whenStr.match(/\b(\d{1,2}):(\d{2})\b/);
+  if (timeMatch) {
+    const hours = Number(timeMatch[1]);
+    const mins = Number(timeMatch[2]);
+    if (hours >= 0 && hours <= 23 && mins >= 0 && mins <= 59) {
+      const target = new Date();
+      target.setHours(hours, mins, 0, 0);
+      if (target.getTime() <= Date.now()) {
+        target.setDate(target.getDate() + 1);
+      }
+      return target.getTime();
+    }
+  }
+  return null;
+}
+
+function formatCountdown(targetMs: number | null, nowMs: number): string {
+  if (!targetMs) return "تم تأكيد حضورك للماتش — في انتظار موعد اللقاء";
+  const diff = targetMs - nowMs;
+  if (diff <= 0) return "بدأ موعد الماتش الآن";
+  const totalSec = Math.floor(diff / 1000);
+  const days = Math.floor(totalSec / 86400);
+  const hours = Math.floor((totalSec % 86400) / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return days > 0
+    ? `${days}d : ${pad(hours)}h : ${pad(mins)}m : ${pad(secs)}s`
+    : `${pad(hours)}h : ${pad(mins)}m : ${pad(secs)}s`;
+}
 
 function PlayerView() {
   const router = useRouter();
@@ -12,20 +49,43 @@ function PlayerView() {
   const urlCode = (sp.get("code") ?? "").trim();
   const code = urlCode.toLowerCase();
   const [input, setInput] = useState(urlCode);
-  const [override, setOverride] = useState<Record<string, RStatus>>({});
+  const [answeredIds, setAnsweredIds] = useState<Record<string, RStatus>>({});
+  const [acceptedCallup, setAcceptedCallup] = useState<Callup | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [msg, setMsg] = useState("");
   const players = useLive(loadPlayers, [] as Player[], 60000);
-  const callups = useLive(loadCallups, [] as Callup[], 15000);
+  const callups = useLive(loadCallups, [] as Callup[], 5000);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
 
   const player = code ? players.data.find((p) => p.code.toLowerCase() === code) : undefined;
-  const mine = player
-    ? callups.data.filter(
-        (c) => !c.closed && (c.responses.length === 0 || c.responses.some((r) => r.code.toLowerCase() === code))
-      )
+
+  const visibleCallups = player
+    ? callups.data.filter((c) => {
+        if (c.closed) return false;
+        if (answeredIds[c.id]) return false;
+        const existingResp = c.responses.find((r) => r.code.toLowerCase() === code);
+        if (existingResp && (existingResp.status === "confirmed" || existingResp.status === "declined")) {
+          return false;
+        }
+        return c.responses.length === 0 || Boolean(existingResp);
+      })
     : [];
 
-  const statusOf = (c: Callup): RStatus =>
-    override[c.id] ?? c.responses.find((r) => r.code.toLowerCase() === code)?.status ?? "pending";
+  useEffect(() => {
+    if (!acceptedCallup) return;
+    const stillActive = callups.data.some((c) => c.id === acceptedCallup.id && !c.closed);
+    if (!stillActive) {
+      setAcceptedCallup(null);
+    }
+  }, [callups.data, acceptedCallup]);
+
+  const latestStatus: RStatus | null = acceptedCallup
+    ? "confirmed"
+    : Object.values(answeredIds).at(-1) ?? null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -34,22 +94,28 @@ function PlayerView() {
   }
 
   async function answer(c: Callup, status: RStatus, pcode: string) {
-    const prev = override[c.id];
-    setOverride((o) => ({ ...o, [c.id]: status }));
     setMsg("");
+    setAnsweredIds((prev) => ({ ...prev, [c.id]: status }));
+    if (status === "confirmed") {
+      setAcceptedCallup(c);
+    }
     try {
       await respondToCallup(c.id, pcode, status);
       callups.reload();
     } catch {
-      setOverride((o) => {
-        const n = { ...o };
-        if (prev) n[c.id] = prev;
-        else delete n[c.id];
-        return n;
+      setAnsweredIds((prev) => {
+        const next = { ...prev };
+        delete next[c.id];
+        return next;
       });
+      if (status === "confirmed") {
+        setAcceptedCallup(null);
+      }
       setMsg("تعذر حفظ ردك. حاول مرة أخرى.");
     }
   }
+
+  const targetMs = acceptedCallup ? parseMatchTarget(acceptedCallup.when) : null;
 
   return (
     <>
@@ -61,7 +127,7 @@ function PlayerView() {
             className="hud-input hud-num text-lg font-bold tracking-widest"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="أدخل كود اللاعب (مثال: PL-104)"
+            placeholder="أدخل كود اللاعب (مثال: SMA-104)"
             aria-label="كود اللاعب"
             autoComplete="off"
           />
@@ -106,56 +172,91 @@ function PlayerView() {
 
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5">
               <CopyButton text={player.code} label="نسخ الكود" small />
-              {mine[0] ? <StatusChip status={statusOf(mine[0])} /> : <Chip>لا يوجد استدعاء نشط</Chip>}
+              {latestStatus ? (
+                <StatusChip status={latestStatus} />
+              ) : visibleCallups[0] ? (
+                <StatusChip status="pending" />
+              ) : (
+                <Chip>لا يوجد استدعاء نشط</Chip>
+              )}
             </div>
           </Panel>
 
-          {mine.map((c) => {
-            const st = statusOf(c);
-            return (
-              <Panel key={c.id} title={c.title} aside={<StatusChip status={st} />}>
-                <div className="mb-3 flex flex-wrap gap-2 text-xs">
-                  {c.when && (
-                    <Chip tone="sig">
-                      <Calendar className="h-3.5 w-3.5" />
-                      <span className="hud-num">{c.when}</span>
-                    </Chip>
-                  )}
-                  {c.location && (
-                    <Chip>
-                      <MapPin className="h-3.5 w-3.5" />
-                      <span>{c.location}</span>
-                    </Chip>
-                  )}
+          {acceptedCallup && !acceptedCallup.closed && (
+            <Panel
+              title={`العداد التنازلي للماتش: ${acceptedCallup.title}`}
+              aside={<Chip tone="ok" live>تم التأكيد</Chip>}
+              className="border-emerald-500/35"
+            >
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-red-500/25 bg-black/50 px-4 py-5 text-center">
+                <div className="mb-1.5 flex items-center gap-1.5 text-xs text-zinc-400">
+                  <Clock className="h-4 w-4 text-red-400" />
+                  <span>الوقت المتبقي على موعد الاستدعاء</span>
                 </div>
-
-                {c.message && <p className="hud-dim mb-4 text-sm leading-relaxed">{c.message}</p>}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    className="hud-btn"
-                    data-tone="ok"
-                    data-solid={st === "confirmed" ? "" : undefined}
-                    onClick={() => answer(c, "confirmed", player.code)}
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>تأكيد الحضور</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="hud-btn"
-                    data-tone="bad"
-                    data-solid={st === "declined" ? "" : undefined}
-                    onClick={() => answer(c, "declined", player.code)}
-                  >
-                    <XCircle className="h-4 w-4" />
-                    <span>اعتذار</span>
-                  </button>
+                <div className="hud-num text-3xl font-bold tracking-wider text-white sm:text-4xl">
+                  {formatCountdown(targetMs, nowMs)}
                 </div>
-              </Panel>
-            );
-          })}
+                {acceptedCallup.when && (
+                  <div className="hud-dim mt-2 text-xs">
+                    الموعد: <span className="hud-num">{acceptedCallup.when}</span>
+                    {acceptedCallup.location ? ` • ${acceptedCallup.location}` : ""}
+                  </div>
+                )}
+              </div>
+            </Panel>
+          )}
+
+          {visibleCallups.map((c) => (
+            <Panel key={c.id} title={c.title} aside={<StatusChip status="pending" />}>
+              <div className="mb-3 flex flex-wrap gap-2 text-xs">
+                {c.when && (
+                  <Chip tone="sig">
+                    <Calendar className="h-3.5 w-3.5" />
+                    <span className="hud-num">{c.when}</span>
+                  </Chip>
+                )}
+                {c.location && (
+                  <Chip>
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>{c.location}</span>
+                  </Chip>
+                )}
+              </div>
+
+              {c.message && <p className="hud-dim mb-4 text-sm leading-relaxed">{c.message}</p>}
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className="hud-btn"
+                  data-tone="ok"
+                  data-solid=""
+                  onClick={() => answer(c, "confirmed", player.code)}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>تأكيد الحضور</span>
+                </button>
+                <button
+                  type="button"
+                  className="hud-btn"
+                  data-tone="bad"
+                  data-solid=""
+                  onClick={() => answer(c, "declined", player.code)}
+                >
+                  <XCircle className="h-4 w-4" />
+                  <span>اعتذار</span>
+                </button>
+              </div>
+            </Panel>
+          ))}
+
+          {!acceptedCallup && visibleCallups.length === 0 && (
+            <Panel>
+              <p className="hud-dim text-sm">
+                لا توجد استدعاءات نشطة بانتظار ردك حالياً.
+              </p>
+            </Panel>
+          )}
 
           {msg && (
             <p role="alert" className="text-sm font-medium text-red-400">

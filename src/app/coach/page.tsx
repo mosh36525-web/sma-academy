@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, Calendar, MapPin, RefreshCw } from "lucide-react";
-import { callupMessage, loadCallups, sendNtfy, SITE_URL, type Callup } from "@/lib/api";
+import { Bell, Calendar, CheckCircle2, MapPin, RefreshCw } from "lucide-react";
+import { callupMessage, finishCallup, loadCallups, sendNtfy, SITE_URL, type Callup } from "@/lib/api";
 import { Chip, CopyButton, PageHead, Panel, Ring, SegBar, Stat, StatusChip, useLive } from "@/components/hud";
 
-function CallupCard({ c }: { c: Callup }) {
+function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
   const { confirmed, declined, pending } = c.counts;
   const total = confirmed + declined + pending;
@@ -29,12 +30,24 @@ function CallupCard({ c }: { c: Callup }) {
     }
   }
 
+  async function handleEndMatch() {
+    setEnding(true);
+    setNote("");
+    try {
+      await finishCallup(c.id);
+      onFinished();
+    } catch {
+      setNote("تعذر إنهاء الماتش. حاول مرة أخرى.");
+      setEnding(false);
+    }
+  }
+
   return (
     <Panel
       title={c.title}
       aside={
-        <Chip tone={c.closed ? "bad" : "ok"} live={!c.closed}>
-          {c.closed ? "مغلق" : "نشط"}
+        <Chip tone="ok" live>
+          نشط
         </Chip>
       }
     >
@@ -75,9 +88,13 @@ function CallupCard({ c }: { c: Callup }) {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <CopyButton text={callupMessage(c)} label="نسخ الرسالة" />
-        <button type="button" className="hud-btn" data-tone="wait" disabled={busy || c.closed} onClick={notify}>
+        <button type="button" className="hud-btn" data-tone="wait" disabled={busy || ending} onClick={notify}>
           <Bell className="h-4 w-4" />
           <span>{busy ? "جارٍ الإرسال..." : "إرسال تنبيه"}</span>
+        </button>
+        <button type="button" className="hud-btn" data-tone="bad" disabled={ending || busy} onClick={handleEndMatch}>
+          <CheckCircle2 className="h-4 w-4" />
+          <span>{ending ? "جارٍ الإنهاء..." : "انتهى الماتش"}</span>
         </button>
       </div>
 
@@ -108,7 +125,7 @@ function CallupCard({ c }: { c: Callup }) {
 }
 
 export default function CoachPage() {
-  const { data, error, loading, reload } = useLive(loadCallups, [] as Callup[]);
+  const { data, error, loading, reload } = useLive(loadCallups, [] as Callup[], 5000);
   const active = data.filter((c) => !c.closed);
   const sum = active.reduce(
     (a, c) => ({
@@ -125,7 +142,7 @@ export default function CoachPage() {
     <>
       <PageHead
         title="لوحة المدرب"
-        sub="متابعة جاهزية الاستدعاءات النشطة وإرسال التنبيهات — تحديث تلقائي كل 20 ثانية."
+        sub="متابعة جاهزية الاستدعاءات النشطة وإرسال التنبيهات — تحديث تلقائي كل 5 ثوانٍ."
         aside={
           <button type="button" className="hud-btn" onClick={reload}>
             <RefreshCw className="h-4 w-4" />
@@ -153,14 +170,14 @@ export default function CoachPage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        {data.map((c) => (
-          <CallupCard key={c.id} c={c} />
+        {active.map((c) => (
+          <CallupCard key={c.id} c={c} onFinished={reload} />
         ))}
       </div>
 
-      {!loading && !error && data.length === 0 && (
+      {!loading && !error && active.length === 0 && (
         <Panel className="mt-6">
-          <p className="hud-dim text-sm">لا توجد استدعاءات حالياً.</p>
+          <p className="hud-dim text-sm">لا توجد استدعاءات أو ماتشات نشطة حالياً.</p>
         </Panel>
       )}
     </>

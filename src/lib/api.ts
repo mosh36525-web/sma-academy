@@ -81,13 +81,23 @@ export function normCallup(v: unknown, i: number): Callup {
       }
     : { confirmed: num("confirmed"), declined: num("declined"), pending: num("pending") };
   const st = String(o.status ?? "").toLowerCase();
+  const rawNotes = pickStr(o, ["message", "notes", "note", "description"]);
+  const endedMarker = rawNotes.includes("[ENDED]") || rawNotes.includes("[CLOSED]");
+  const cleanMessage = rawNotes.replace(/\[ENDED\]|\[CLOSED\]/gi, "").trim();
+
   return {
     id: pickStr(o, ["id", "_id", "code"], String(i)),
     title: pickStr(o, ["title", "match_title", "matchTitle", "name", "match", "opponent"], "استدعاء"),
     when: pickStr(o, ["date", "match_date", "matchDate", "datetime", "when", "time", "startsAt"]),
     location: pickStr(o, ["location", "venue", "place"]),
-    message: pickStr(o, ["message", "notes", "note", "description"]),
-    closed: o.closed === true || o.expired === true || o.active === false || st === "closed" || st === "مغلق",
+    message: cleanMessage,
+    closed:
+      o.closed === true ||
+      o.expired === true ||
+      o.finished === true ||
+      o.active === false ||
+      endedMarker ||
+      ["closed", "finished", "ended", "مغلق", "منتهي"].includes(st),
     responses,
     counts,
   };
@@ -111,7 +121,7 @@ async function getJSON(path: string): Promise<unknown> {
 
 export async function loadCallups(): Promise<Callup[]> {
   const all = list(await getJSON("/api/callups"), ["callups", "data", "items"]).map(normCallup);
-  return [...all.filter((c) => !c.closed), ...all.filter((c) => c.closed)];
+  return all.filter((c) => !c.closed);
 }
 
 export async function loadPlayers(): Promise<Player[]> {
@@ -172,6 +182,15 @@ export async function respondToCallup(callupId: string, code: string, status: RS
     body: JSON.stringify({ action: "respond", id: callupId, callupId, code, access_code: code, playerCode: code, status }),
   });
   if (!r.ok) throw new Error(`respond ${r.status}`);
+}
+
+export async function finishCallup(callupId: string): Promise<void> {
+  const r = await fetch("/api/callups", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "finish", id: callupId, callupId }),
+  });
+  if (!r.ok) throw new Error(`finish ${r.status}`);
 }
 
 export async function sendNtfy(p: { title: string; message: string; click?: string }): Promise<void> {
