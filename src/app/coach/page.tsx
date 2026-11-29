@@ -648,8 +648,25 @@ export default function CoachPage() {
               {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
+                const confirmedCount = pids.filter((id) => resps[id] === "CONFIRMED").length;
+                const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
+                const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
                 return (
-                  <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <div key={c.id} className="bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/30 rounded-2xl p-4 space-y-3 shadow-md shadow-black/20 transition">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        مؤكد: {confirmedCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        معتذر: {apologizedCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        منتظر: {pendingCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
+                        الإجمالي: {pids.length}
+                      </span>
+                    </div>
       <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                   {!c.expired && (
                     <button
@@ -916,8 +933,25 @@ export default function CoachPage() {
               {[...sentCallups].filter((item) => callupTab === "archive" ? Boolean(item.expired) : !item.expired).slice(0, 6).map((c) => {
                 const pids = Array.from(new Set(c.selectedPlayerIds ?? c.playerIds ?? []));
                 const resps = c.responses || {};
+                const confirmedCount = pids.filter((id) => resps[id] === "CONFIRMED").length;
+                const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
+                const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
                 return (
-                  <div key={c.id} className="bg-[#0B1120] border border-slate-800 rounded-xl p-4 space-y-2.5">
+                  <div key={c.id} className="bg-slate-950/90 border border-slate-800/90 hover:border-emerald-500/30 rounded-2xl p-4 space-y-3 shadow-md shadow-black/20 transition">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        مؤكد: {confirmedCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        معتذر: {apologizedCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                        منتظر: {pendingCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
+                        الإجمالي: {pids.length}
+                      </span>
+                    </div>
       <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
                   {!c.expired && (
                     <button
