@@ -690,6 +690,7 @@ export default function CoachPage() {
                 const confirmedCount = pids.filter((id) => resps[id] === "CONFIRMED").length;
                 const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
                 const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
+                const readinessPct = pids.length > 0 ? Math.round((confirmedCount / pids.length) * 100) : 0;
                 return (
                   <div key={c.id} className="scifi-panel hover:border-emerald-400/40 rounded-2xl p-4 space-y-3 transition">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
@@ -704,6 +705,9 @@ export default function CoachPage() {
                       </span>
                       <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
                         الإجمالي: {pids.length}
+                      </span>
+                      <span className="scifi-badge px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-400/35">
+                        جاهزية: {readinessPct}%
                       </span>
                     </div>
       <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
@@ -975,6 +979,7 @@ export default function CoachPage() {
                 const confirmedCount = pids.filter((id) => resps[id] === "CONFIRMED").length;
                 const apologizedCount = pids.filter((id) => resps[id] === "APOLOGIZED").length;
                 const pendingCount = Math.max(0, pids.length - confirmedCount - apologizedCount);
+                const readinessPct = pids.length > 0 ? Math.round((confirmedCount / pids.length) * 100) : 0;
                 return (
                   <div key={c.id} className="scifi-panel hover:border-emerald-400/40 rounded-2xl p-4 space-y-3 transition">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
@@ -989,6 +994,9 @@ export default function CoachPage() {
                       </span>
                       <span className="px-2 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700/80">
                         الإجمالي: {pids.length}
+                      </span>
+                      <span className="scifi-badge px-2.5 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-400/35">
+                        جاهزية: {readinessPct}%
                       </span>
                     </div>
       <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
