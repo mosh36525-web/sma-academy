@@ -290,6 +290,39 @@ export default function CoachPage() {
       }
 
       const matchLabel = targetCallup.matchTitle || targetCallup.opponent || "استدعاء مباراة";
+      const originBase = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+      await Promise.allSettled(
+        pendingIds.map(async (pid) => {
+          const cleanPid = String(pid).trim();
+          const pMatch = players.find((pl) => String(pl.id).trim() === cleanPid) as any;
+          const pName = pMatch?.name ? String(pMatch.name).trim() : `لاعب (${cleanPid})`;
+          const rawTopicSrc = String(
+            pMatch?.ntfyTopic || pMatch?.ntfy_topic || pMatch?.accessCode || pMatch?.access_code || pMatch?.code || cleanPid
+          ).trim();
+          const cleanedTopic = rawTopicSrc
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, "-")
+            .replace(/-+/g, "-")
+            .replace(/^-|-$/g, "");
+          const targetTopic = cleanedTopic ? (cleanedTopic.startsWith("sma-") ? cleanedTopic : `sma-player-${cleanedTopic}`) : "";
+          const codeParam = encodeURIComponent(String(pMatch?.accessCode || pMatch?.access_code || pMatch?.code || cleanPid).trim());
+          const reminderUrl = codeParam ? `${originBase}/player?code=${codeParam}` : `${originBase}/player`;
+          const reminderMsg = `تذكير يا كابتن ${pName} بخصوص استدعاء (${matchLabel}) — برجاء تأكيد جاهزيتك أو الاعتذار من بطاقتك.`;
+
+          await fetch("/api/ntfy", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...(targetTopic ? { topic: targetTopic } : {}),
+              title: "SMA Reminder",
+              message: reminderMsg,
+              url: reminderUrl,
+              actionLabel: "تأكيد الجاهزية",
+              priority: "high",
+            }),
+          });
+        })
+      );
       const res = await fetch("/api/push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
