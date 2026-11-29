@@ -467,25 +467,39 @@ export default function CoachPage() {
         const playerLink = `${originUrl}/player`;
         const venueText = newCallup.location || newCallup.venue || "ملعب الأكاديمية";
         const timeText = [newCallup.matchDate, newCallup.matchTime].filter(Boolean).join(" - ");
-        const ntfyMsg = [
-          `استدعاء مباراة: ${newCallup.matchTitle || opponent.trim()}`,
-          timeText ? `الموعد: ${timeText}` : "",
-          `الملعب: ${venueText}`,
-          `اللاعبون المختارون: ${selectedSquad.length}`,
-          newCallup.notes ? `ملاحظات: ${newCallup.notes}` : "",
-        ].filter(Boolean).join("\n");
+        const uniqueSquadIds = Array.from(new Set(selectedSquad.map((id) => String(id).trim()).filter(Boolean)));
 
-        await fetch("/api/ntfy", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            topic: process.env.NEXT_PUBLIC_NTFY_TOPIC || "sma-test-2006",
-            title: "SMA Academy Match Callup",
-            message: ntfyMsg,
-            url: playerLink,
-            priority: "urgent",
-          }),
-        });
+        await Promise.allSettled(
+          uniqueSquadIds.map(async (pid) => {
+            const matchedPlayer = players.find((p) => String(p.id).trim() === pid) as
+              | (typeof players)[number] & { ntfyTopic?: string; ntfy_topic?: string }
+              | undefined;
+            const playerName = matchedPlayer?.name ? matchedPlayer.name.trim() : `لاعب (${pid})`;
+            const customTopic = String(matchedPlayer?.ntfyTopic || matchedPlayer?.ntfy_topic || "").trim();
+
+            const playerMsg = [
+              `يا كابتن ${playerName}، تم استدعاؤك لمباراة: ${newCallup.matchTitle || opponent.trim()}`,
+              timeText ? `الموعد: ${timeText}` : "",
+              newCallup.gatheringTime ? `وقت التجمع: ${newCallup.gatheringTime}` : "",
+              `الملعب: ${venueText}`,
+              newCallup.notes ? `ملاحظات: ${newCallup.notes}` : "",
+            ]
+              .filter(Boolean)
+              .join("\n");
+
+            await fetch("/api/ntfy", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ...(customTopic ? { topic: customTopic } : {}),
+                title: `SMA Callup - ${playerName}`.slice(0, 80),
+                message: playerMsg,
+                url: playerLink,
+                priority: "urgent",
+              }),
+            });
+          })
+        );
       } catch {
         // ignore ntfy network error
       }
