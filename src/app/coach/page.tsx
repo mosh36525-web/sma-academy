@@ -290,11 +290,27 @@ export default function CoachPage() {
           url: "/player",
         }),
       });
-      const data = await res.json();
+      let data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && Number(data?.sent ?? 0) === 0 && pendingIds.length > 0) {
+        const fallbackRes = await fetch("/api/push", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "send",
+            title: `تذكير استدعاء: ${matchLabel}`,
+            body: `بانتظار ردك على استدعاء (${matchLabel}) — يرجى تأكيد الحضور أو الاعتذار.`,
+            url: "/player",
+          }),
+        });
+        data = await fallbackRes.json().catch(() => data);
+      }
+      const firstErr = Array.isArray(data?.errors) && data.errors.length > 0
+        ? ` | خطأ: ${data.errors[0].statusCode || ""} ${data.errors[0].message || ""}`.trim()
+        : "";
       if (res.ok && data?.ok) {
-        setNotice(`تم إرسال تذكير Push لـ ${pendingIds.length} لاعب بانتظار الرد (${data.sent ?? 0} إشعار) ✓`);
+        setNotice(`تذكير Push: تم إرسال ${data.sent ?? 0} من ${data.total ?? pendingIds.length}${firstErr}`);
       } else {
-        setNotice(data?.error || "تعذر إرسال تذكير Push — تحقق من إعدادات VAPID.");
+        setNotice(data?.error || `تعذر إرسال تذكير Push${firstErr}`);
       }
     } catch {
       setNotice("حدث خطأ أثناء إرسال تذكير Push.");
@@ -429,11 +445,27 @@ export default function CoachPage() {
             url: "/player",
           }),
         });
-        const pushData = await pushRes.json().catch(() => null);
+        let pushData = await pushRes.json().catch(() => null);
+        if (pushRes.ok && pushData?.ok && Number(pushData?.sent ?? 0) === 0 && selectedSquad.length > 0) {
+          const fallbackPush = await fetch("/api/push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "send",
+              title: `استدعاء مباراة: ${opponent.trim()}`,
+              body: `تم إرسال استدعاء مباراة ضد ${opponent.trim()}${newCallup.matchDate || newCallup.matchTime ? ` (${newCallup.matchDate || newCallup.matchTime})` : ""} — يرجى تأكيد الحضور أو الاعتذار.`,
+              url: "/player",
+            }),
+          });
+          pushData = await fallbackPush.json().catch(() => pushData);
+        }
+        const firstPushErr = Array.isArray(pushData?.errors) && pushData.errors.length > 0
+          ? ` | خطأ: ${pushData.errors[0].statusCode || ""} ${pushData.errors[0].message || ""}`.trim()
+          : "";
         if (pushRes.ok && pushData?.ok) {
-          setNotice(`تم إرسال الاستدعاء وإشعار Push (${pushData.sent ?? 0} جهاز) ✓`);
+          setNotice(`تم إرسال الاستدعاء وإشعار Push (${pushData.sent ?? 0}/${pushData.total ?? 0} جهاز)${firstPushErr}`);
         } else if (pushData?.error) {
-          setNotice(`تم حفظ الاستدعاء — تنبيه Push: ${pushData.error}`);
+          setNotice(`تم حفظ الاستدعاء — تنبيه Push: ${pushData.error}${firstPushErr}`);
         }
       } catch {
         // ignore network push error
@@ -857,6 +889,7 @@ export default function CoachPage() {
     </div>
   );
 }
+
 
 
 
