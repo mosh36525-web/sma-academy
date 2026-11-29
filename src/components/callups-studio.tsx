@@ -1,8 +1,7 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { BellRing, Calendar, CheckCircle2, MapPin, Plus, Send, Trash2, UserCheck } from "lucide-react";
+import { BellRing, Calendar, CheckCircle2, MapPin, Send, Trash2, UserCheck } from "lucide-react";
 import { Chip, Panel } from "@/components/hud";
 import { loadPlayers, sendNtfy, type Player } from "@/lib/api";
 
@@ -81,7 +80,16 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
         }));
         const merged = [...local];
         for (const remoteItem of mapped) {
-          if (!merged.some((m) => m.id === remoteItem.id || (remoteItem.playerCode && m.playerCode === remoteItem.playerCode && m.dateTime && m.dateTime === remoteItem.dateTime))) {
+          if (
+            !merged.some(
+              (m) =>
+                m.id === remoteItem.id ||
+                (remoteItem.playerCode &&
+                  m.playerCode === remoteItem.playerCode &&
+                  m.dateTime &&
+                  m.dateTime === remoteItem.dateTime)
+            )
+          ) {
             merged.push(remoteItem);
           }
         }
