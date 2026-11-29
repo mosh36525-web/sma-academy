@@ -7,12 +7,14 @@ import {
   ArrowLeft,
   Bell,
   Calendar,
+  CheckCircle2,
   ClipboardList,
   Images,
   KeyRound,
   MapPin,
   Megaphone,
   RefreshCw,
+  Send,
   Shield,
   Trophy,
   UserCheck,
@@ -26,6 +28,21 @@ interface AnnouncementItem {
   body: string;
   tag: string;
   date?: string;
+}
+
+interface TrialItem {
+  id: string;
+  title: string;
+  date?: string;
+  location?: string;
+  notes?: string;
+}
+
+interface GalleryItem {
+  id: string;
+  title: string;
+  url: string;
+  caption?: string;
 }
 
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
@@ -52,6 +69,17 @@ const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
   },
 ];
 
+function extractArray(raw: unknown, keys: string[]): any[] {
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    for (const k of keys) {
+      if (Array.isArray(obj[k])) return obj[k] as any[];
+    }
+  }
+  return [];
+}
+
 async function loadHomeFeed() {
   const [callupsRes, trialsRes, galleryRes] = await Promise.allSettled([
     loadCallups(),
@@ -60,29 +88,27 @@ async function loadHomeFeed() {
   ]);
 
   const callups: Callup[] = callupsRes.status === "fulfilled" ? callupsRes.value.filter((c) => !c.closed) : [];
+  const trialsArr = extractArray(trialsRes.status === "fulfilled" ? trialsRes.value : null, ["trials", "data", "items"]);
+  const galleryArr = extractArray(galleryRes.status === "fulfilled" ? galleryRes.value : null, ["gallery", "images", "data", "items"]);
 
-  const trialsRaw = trialsRes.status === "fulfilled" ? trialsRes.value : null;
-  const trialsList: any[] = Array.isArray(trialsRaw)
-    ? trialsRaw
-    : Array.isArray(trialsRaw?.trials)
-      ? trialsRaw.trials
-      : Array.isArray(trialsRaw?.data)
-        ? trialsRaw.data
-        : [];
+  const trials: TrialItem[] = trialsArr.map((t, idx) => ({
+    id: String(t?.id ?? t?._id ?? `trial-${idx}`),
+    title: String(t?.title ?? t?.name ?? t?.subject ?? t?.player_name ?? "اختبار أكاديمية").trim(),
+    date: String(t?.date ?? t?.when ?? t?.trial_date ?? "").trim() || undefined,
+    location: String(t?.location ?? t?.venue ?? t?.position ?? "").trim() || undefined,
+    notes: String(t?.description ?? t?.notes ?? t?.message ?? "").trim() || undefined,
+  }));
 
-  const galleryRaw = galleryRes.status === "fulfilled" ? galleryRes.value : null;
-  const galleryList: any[] = Array.isArray(galleryRaw)
-    ? galleryRaw
-    : Array.isArray(galleryRaw?.gallery)
-      ? galleryRaw.gallery
-      : Array.isArray(galleryRaw?.images)
-        ? galleryRaw.images
-        : Array.isArray(galleryRaw?.data)
-          ? galleryRaw.data
-          : [];
+  const gallery: GalleryItem[] = galleryArr
+    .map((g, idx) => ({
+      id: String(g?.id ?? g?._id ?? `gal-${idx}`),
+      title: String(g?.title ?? g?.name ?? g?.caption ?? `لقطة ${idx + 1}`).trim(),
+      url: String(g?.url ?? g?.image_url ?? g?.imageUrl ?? g?.src ?? g?.image ?? "").trim(),
+      caption: String(g?.description ?? g?.caption ?? g?.notes ?? "").trim() || undefined,
+    }))
+    .filter((item) => Boolean(item.url));
 
   const announcements: AnnouncementItem[] = [];
-
   for (const c of callups) {
     announcements.push({
       id: `callup-${c.id}`,
@@ -92,35 +118,34 @@ async function loadHomeFeed() {
       date: [c.when, c.location].filter(Boolean).join(" • ") || undefined,
     });
   }
-
-  for (let i = 0; i < Math.min(trialsList.length, 3); i++) {
-    const t = trialsList[i];
-    const title = String(t?.title ?? t?.name ?? t?.subject ?? "اختبار أكاديمية").trim();
-    const body = String(t?.description ?? t?.notes ?? t?.message ?? "تفاصيل الاختبار متاحة لدى إدارة الأكاديمية.").trim();
-    const date = String(t?.date ?? t?.when ?? t?.location ?? "").trim() || undefined;
+  for (let i = 0; i < Math.min(trials.length, 3); i++) {
+    const t = trials[i];
     announcements.push({
-      id: `trial-${t?.id ?? i}`,
-      title: `اختبار: ${title}`,
-      body,
+      id: `ann-trial-${t.id}`,
+      title: `اختبار: ${t.title}`,
+      body: t.notes || "تفاصيل الاختبار متاحة لدى إدارة الأكاديمية.",
       tag: "اختبارات",
-      date,
+      date: [t.date, t.location].filter(Boolean).join(" • ") || undefined,
     });
   }
-
   for (const item of DEFAULT_ANNOUNCEMENTS) {
     announcements.push(item);
   }
 
   return {
     announcements,
+    trials,
+    gallery,
     activeCallupsCount: callups.length,
-    trialsCount: trialsList.length,
-    galleryCount: galleryList.length,
+    trialsCount: trials.length,
+    galleryCount: gallery.length,
   };
 }
 
 const INITIAL_FEED = {
   announcements: DEFAULT_ANNOUNCEMENTS,
+  trials: [] as TrialItem[],
+  gallery: [] as GalleryItem[],
   activeCallupsCount: 0,
   trialsCount: 0,
   galleryCount: 0,
@@ -129,6 +154,13 @@ const INITIAL_FEED = {
 export default function HomePage() {
   const router = useRouter();
   const [playerCode, setPlayerCode] = useState("");
+  const [applicantName, setApplicantName] = useState("");
+  const [applicantPosition, setApplicantPosition] = useState("");
+  const [applicantPhone, setApplicantPhone] = useState("");
+  const [applicantNotes, setApplicantNotes] = useState("");
+  const [submittingTrial, setSubmittingTrial] = useState(false);
+  const [trialFeedback, setTrialFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const feed = useLive(loadHomeFeed, INITIAL_FEED, 15000);
 
   function handlePlayerPass(e: FormEvent) {
@@ -140,17 +172,52 @@ export default function HomePage() {
     }
     try {
       window.localStorage.setItem("sma_player_code_v1", cleaned);
-    } catch {
-      // ignore
-    }
+    } catch {}
     router.push(`/player?code=${encodeURIComponent(cleaned)}`);
+  }
+
+  async function handleTrialSubmit(e: FormEvent) {
+    e.preventDefault();
+    const name = applicantName.trim();
+    if (!name) {
+      setTrialFeedback({ ok: false, text: "يرجى إدخال اسم اللاعب المتقدم." });
+      return;
+    }
+    setSubmittingTrial(true);
+    setTrialFeedback(null);
+    try {
+      const res = await fetch("/api/trials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: applicantPosition.trim() ? `${name} — ${applicantPosition.trim()}` : name,
+          player_name: name,
+          name,
+          position: applicantPosition.trim() || undefined,
+          phone: applicantPhone.trim() || undefined,
+          notes: applicantNotes.trim() || undefined,
+          description: applicantNotes.trim() || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error("trials");
+      setApplicantName("");
+      setApplicantPosition("");
+      setApplicantPhone("");
+      setApplicantNotes("");
+      setTrialFeedback({ ok: true, text: "تم تسجيل طلب الاختبار بنجاح لدى الأكاديمية." });
+      feed.reload();
+    } catch {
+      setTrialFeedback({ ok: false, text: "تعذر إرسال طلب الاختبار حالياً. حاول مرة أخرى." });
+    } finally {
+      setSubmittingTrial(false);
+    }
   }
 
   return (
     <>
       <PageHead
         title="أكاديمية المدينة المنورة"
-        sub="المدينة المنورة • حي الروابي — متابعة الاستدعاءات، إعلانات الأكاديمية، بطاقات اللاعبين، ولوحات المدرب والإدارة."
+        sub="المدينة المنورة • حي الروابي — متابعة الاستدعاءات، إعلانات الأكاديمية، الاختبارات، المعرض، ولوحات المدرب والإدارة."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/access" className="hud-btn" data-tone="sig">
@@ -183,7 +250,7 @@ export default function HomePage() {
           </div>
 
           <p className="hud-dim mb-5 text-sm leading-relaxed">
-            منصة إدارة الاستدعاءات والجاهزية الرياضية لأكاديمية المدينة المنورة — إعلانات رسمية، متابعة فورية لحضور اللاعبين، تنبيهات سريعة، وتنظيم متكامل للفرق.
+            منصة إدارة الاستدعاءات والجاهزية الرياضية لأكاديمية المدينة المنورة — إعلانات رسمية، متابعة فورية لحضور اللاعبين، اختبارات المواهب، معرض الصور، وتنظيم متكامل للفرق.
           </p>
 
           <div className="flex flex-wrap gap-2.5">
@@ -273,6 +340,165 @@ export default function HomePage() {
               </div>
             ))}
           </div>
+        </Panel>
+      </div>
+
+      <div className="mt-7 grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+        <Panel
+          title="الاختبارات والتقديم للأكاديمية"
+          aside={
+            <Chip tone="wait">
+              <ClipboardList className="h-3.5 w-3.5" />
+              <span>TRIALS</span>
+            </Chip>
+          }
+        >
+          {feed.data.trials.length > 0 && (
+            <div className="mb-5 grid gap-2.5">
+              {feed.data.trials.map((trial) => (
+                <div key={trial.id} className="rounded-xl border border-white/10 bg-black/45 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-white">{trial.title}</span>
+                    {trial.date && (
+                      <span className="hud-dim hud-num text-xs">
+                        {trial.date}
+                        {trial.location ? ` • ${trial.location}` : ""}
+                      </span>
+                    )}
+                  </div>
+                  {trial.notes && <p className="hud-dim mt-1 text-xs leading-relaxed">{trial.notes}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleTrialSubmit} className="grid gap-3.5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="trial-name" className="hud-dim mb-1 block text-xs font-semibold">
+                  اسم اللاعب
+                </label>
+                <input
+                  id="trial-name"
+                  className="hud-input text-sm"
+                  value={applicantName}
+                  onChange={(e) => setApplicantName(e.target.value)}
+                  placeholder="الاسم الثلاثي"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <label htmlFor="trial-position" className="hud-dim mb-1 block text-xs font-semibold">
+                  المركز أو الفئة العمرية
+                </label>
+                <input
+                  id="trial-position"
+                  className="hud-input text-sm"
+                  value={applicantPosition}
+                  onChange={(e) => setApplicantPosition(e.target.value)}
+                  placeholder="مثال: مهاجم / مواليد 2010"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="trial-phone" className="hud-dim mb-1 block text-xs font-semibold">
+                رقم التواصل
+              </label>
+              <input
+                id="trial-phone"
+                className="hud-input hud-num text-sm"
+                value={applicantPhone}
+                onChange={(e) => setApplicantPhone(e.target.value)}
+                placeholder="05xxxxxxxx"
+                autoComplete="off"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="trial-notes" className="hud-dim mb-1 block text-xs font-semibold">
+                ملاحظات إضافية
+              </label>
+              <input
+                id="trial-notes"
+                className="hud-input text-sm"
+                value={applicantNotes}
+                onChange={(e) => setApplicantNotes(e.target.value)}
+                placeholder="خبرة سابقة أو الموعد المناسب للاختبار..."
+                autoComplete="off"
+              />
+            </div>
+
+            {trialFeedback && (
+              <p
+                role="status"
+                className={
+                  trialFeedback.ok
+                    ? "flex items-center gap-1.5 text-xs font-semibold text-emerald-400"
+                    : "text-xs font-semibold text-red-400"
+                }
+              >
+                {trialFeedback.ok && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                <span>{trialFeedback.text}</span>
+              </p>
+            )}
+
+            <button type="submit" className="hud-btn w-full justify-center" data-solid="" disabled={submittingTrial}>
+              <Send className="h-4 w-4" />
+              <span>{submittingTrial ? "جارٍ الإرسال..." : "إرسال طلب اختبار"}</span>
+            </button>
+          </form>
+        </Panel>
+
+        <Panel
+          title="معرض صور الأكاديمية"
+          aside={
+            <Chip tone="sig">
+              <Images className="h-3.5 w-3.5" />
+              <span>GALLERY ({feed.data.gallery.length})</span>
+            </Chip>
+          }
+        >
+          {feed.data.gallery.length > 0 ? (
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              {feed.data.gallery.map((img) => {
+                const failed = Boolean(brokenImages[img.id]);
+                return (
+                  <div
+                    key={img.id}
+                    className="overflow-hidden rounded-2xl border border-white/10 bg-black/45"
+                  >
+                    {!failed ? (
+                      <img
+                        src={img.url}
+                        alt={img.title}
+                        className="h-40 w-full object-cover"
+                        loading="lazy"
+                        onError={() => setBrokenImages((prev) => ({ ...prev, [img.id]: true }))}
+                      />
+                    ) : (
+                      <div className="hud-dim flex h-40 w-full items-center justify-center bg-black/60 text-xs">
+                        تعذر تحميل الصورة
+                      </div>
+                    )}
+                    <div className="p-3">
+                      <div className="truncate text-sm font-bold text-white">{img.title}</div>
+                      {img.caption && img.caption !== img.title && (
+                        <p className="hud-dim mt-1 line-clamp-2 text-xs">{img.caption}</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-black/40 p-5 text-center">
+              <p className="hud-dim text-sm">
+                لا توجد صور منشورة في معرض الأكاديمية حالياً. أي صور تُضاف عبر واجهة المعرض ستظهر هنا تلقائياً.
+              </p>
+            </div>
+          )}
         </Panel>
       </div>
 
