@@ -7,7 +7,7 @@ import {
   Images,
   Lock,
   LogOut,
-  Megaphone,
+  KeyRound, Megaphone,
   Plus,
   RefreshCw,
   Search,
@@ -46,6 +46,16 @@ interface GalleryAdminItem {
 const ADMIN_AUTH_KEY = "sma_admin_auth_v1";
 const ADMIN_REMEMBER_KEY = "sma_admin_remember_v1";
 const ADMIN_SAVED_PIN_KEY = "sma_admin_saved_pin_v1";
+const ADMIN_CUSTOM_PIN_KEY = "sma_admin_custom_pin_v1";
+
+function getActiveAdminPin(): string {
+  if (typeof window === "undefined") return DEFAULT_ADMIN_PIN;
+  try {
+    const custom = (window.localStorage.getItem(ADMIN_CUSTOM_PIN_KEY) || "").trim().toUpperCase();
+    if (custom) return custom;
+  } catch {}
+  return DEFAULT_ADMIN_PIN;
+}
 const COACHES_SEEDED_KEY = "sma_coaches_seeded_v1";
 const EXTRA_PLAYERS_SEEDED_KEY = "sma_extra_players_seeded_v1";
 const DEFAULT_ADMIN_PIN = (process.env.NEXT_PUBLIC_ADMIN_PIN || "").trim().toUpperCase();
@@ -182,6 +192,12 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
   const [bpCode, setBpCode] = useState(() => readBestPlayer()?.code || "");
   const [bpNote, setBpNote] = useState(() => readBestPlayer()?.note || "");
   const [bpMsg, setBpMsg] = useState("");
+
+  const [currentPinInput, setCurrentPinInput] = useState("");
+  const [newPinInput, setNewPinInput] = useState("");
+  const [confirmPinInput, setConfirmPinInput] = useState("");
+  const [pinChangeMsg, setPinChangeMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
 
   async function loadGalleryItems() {
     try {
@@ -424,6 +440,57 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     setBpCode("");
     setBpNote("");
     setBpMsg("تم مسح بيانات أفضل لاعب.");
+  }
+
+
+  function handleChangeAdminPin(e: FormEvent) {
+    e.preventDefault();
+    setPinChangeMsg(null);
+    const activePin = getActiveAdminPin();
+    const curClean = currentPinInput.trim().toUpperCase();
+    const nextClean = newPinInput.trim().toUpperCase();
+    const confClean = confirmPinInput.trim().toUpperCase();
+
+    if (activePin && curClean !== activePin) {
+      setPinChangeMsg({ ok: false, text: "الرمز الحالي غير صحيح." });
+      return;
+    }
+    if (!nextClean || nextClean.length < 4) {
+      setPinChangeMsg({ ok: false, text: "أدخل رمزاً جديداً لا يقل عن 4 أحرف أو أرقام." });
+      return;
+    }
+    if (nextClean !== confClean) {
+      setPinChangeMsg({ ok: false, text: "تأكيد الرمز الجديد غير متطابق." });
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(ADMIN_CUSTOM_PIN_KEY, nextClean);
+      window.localStorage.setItem(ADMIN_SAVED_PIN_KEY, nextClean);
+      window.localStorage.setItem(ADMIN_REMEMBER_KEY, "1");
+      window.localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({ ok: true }));
+      window.sessionStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({ ok: true }));
+    } catch {}
+
+    setCurrentPinInput("");
+    setNewPinInput("");
+    setConfirmPinInput("");
+    setPinChangeMsg({ ok: true, text: "تم تغيير رمز دخول الإدارة وحفظه بنجاح." });
+  }
+
+  function handleResetDefaultAdminPin() {
+    try {
+      window.localStorage.removeItem(ADMIN_CUSTOM_PIN_KEY);
+      if (DEFAULT_ADMIN_PIN) {
+        window.localStorage.setItem(ADMIN_SAVED_PIN_KEY, DEFAULT_ADMIN_PIN);
+      } else {
+        window.localStorage.removeItem(ADMIN_SAVED_PIN_KEY);
+      }
+    } catch {}
+    setCurrentPinInput("");
+    setNewPinInput("");
+    setConfirmPinInput("");
+    setPinChangeMsg({ ok: true, text: "تمت استعادة الرمز الافتراضي للإدارة." });
   }
 
   async function testNtfy() {
@@ -892,6 +959,93 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
         </Panel>
       </div>
 
+
+      <div className="mt-6">
+        <Panel
+          title="تغيير رمز / باسورد دخول الإدارة"
+          aside={
+            <Chip tone="wait">
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>ADMIN SECURITY</span>
+            </Chip>
+          }
+        >
+          <form onSubmit={handleChangeAdminPin} className="grid gap-3.5">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="current-admin-pin" className="hud-dim mb-1 block text-xs font-semibold">
+                  الرمز الحالي
+                </label>
+                <input
+                  id="current-admin-pin"
+                  type="password"
+                  className="hud-input hud-num text-sm tracking-widest"
+                  value={currentPinInput}
+                  onChange={(e) => setCurrentPinInput(e.target.value)}
+                  placeholder="الرمز الحالي"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <label htmlFor="new-admin-pin" className="hud-dim mb-1 block text-xs font-semibold">
+                  الرمز الجديد
+                </label>
+                <input
+                  id="new-admin-pin"
+                  type="password"
+                  className="hud-input hud-num text-sm tracking-widest"
+                  value={newPinInput}
+                  onChange={(e) => setNewPinInput(e.target.value)}
+                  placeholder="4 أحرف/أرقام على الأقل"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <label htmlFor="confirm-admin-pin" className="hud-dim mb-1 block text-xs font-semibold">
+                  تأكيد الرمز الجديد
+                </label>
+                <input
+                  id="confirm-admin-pin"
+                  type="password"
+                  className="hud-input hud-num text-sm tracking-widest"
+                  value={confirmPinInput}
+                  onChange={(e) => setConfirmPinInput(e.target.value)}
+                  placeholder="أعد كتابة الرمز الجديد"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="submit" className="hud-btn w-fit shrink-0" data-solid="">
+                <KeyRound className="h-4 w-4" />
+                <span>حفظ الرمز الجديد</span>
+              </button>
+              <button
+                type="button"
+                className="hud-btn w-fit shrink-0"
+                onClick={handleResetDefaultAdminPin}
+              >
+                <span>استعادة الرمز الافتراضي</span>
+              </button>
+            </div>
+
+            {pinChangeMsg && (
+              <p
+                role="status"
+                className={
+                  pinChangeMsg.ok
+                    ? "text-xs font-semibold text-emerald-400"
+                    : "text-xs font-semibold text-red-400"
+                }
+              >
+                {pinChangeMsg.text}
+              </p>
+            )}
+          </form>
+        </Panel>
+      </div>
+
       <div className="mt-6">
         <Panel
           title="حالة الواجهات والتنبيهات"
@@ -981,7 +1135,8 @@ export default function AdminPage() {
         }
       } catch {}
 
-      if (!matched && DEFAULT_ADMIN_PIN && cleaned === DEFAULT_ADMIN_PIN) {
+      const activePin = getActiveAdminPin();
+      if (!matched && activePin && cleaned === activePin) {
         matched = true;
       }
 
