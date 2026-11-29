@@ -498,14 +498,16 @@ export default function CoachPage() {
               .filter(Boolean)
               .join("\n");
 
+            const playerCodeParam = encodeURIComponent(String((matchedPlayer as any)?.accessCode || (matchedPlayer as any)?.access_code || (matchedPlayer as any)?.code || pid || "").trim());
+            const perPlayerLink = playerCodeParam ? `${playerLink}?code=${playerCodeParam}` : playerLink;
             await fetch("/api/ntfy", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 ...(customTopic ? { topic: customTopic } : {}),
-                title: `SMA Callup - ${playerName}`.slice(0, 80),
+                title: "SMA Callup",
                 message: playerMsg,
-                url: playerLink,
+                url: perPlayerLink,
                 priority: "urgent",
               }),
             });
@@ -941,7 +943,6 @@ export default function CoachPage() {
     </div>
   );
 }
-
 
 
 

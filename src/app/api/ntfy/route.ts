@@ -14,9 +14,11 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const topic = sanitizeTopic(body.topic);
-    const title = String(body.title || "SMA Academy Callup").trim() || "SMA Academy Callup";
+    const rawTitle = String(body.title || "SMA Callup").trim();
+    const safeTitle = rawTitle.replace(/[^\x20-\x7E]/g, "").replace(/\s*-\s*$/, "").trim() || "SMA Callup";
     const message = String(body.message || body.body || "").trim();
     const url = String(body.url || "/player").trim();
+    const actionLabel = String(body.actionLabel || "فتح بطاقة اللاعب").trim();
     const priority = String(body.priority || "urgent").trim();
 
     if (!message) {
@@ -28,13 +30,16 @@ export async function POST(req: Request) {
 
     const headers: Record<string, string> = {
       "Content-Type": "text/plain; charset=utf-8",
-      "Title": title.replace(/[^\x20-\x7E]/g, ""),
+      "Title": safeTitle,
       "Priority": priority,
       "Tags": "soccer,rotating_light",
     };
 
     if (url.startsWith("http://") || url.startsWith("https://")) {
       headers["Click"] = url;
+      const cleanLabel = actionLabel.replace(/[;,|]/g, " ").trim() || "Open Player Card";
+      const safeUrl = url.replace(/[;,|]/g, "");
+      headers["Actions"] = `view, ${cleanLabel}, ${safeUrl}, clear=true`;
     }
 
     const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {

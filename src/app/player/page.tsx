@@ -44,6 +44,14 @@ export default function PlayerPage() {
   const [selectedId, setSelectedId] = useState<string>("");
   const [callups, setCallups] = useState<MatchCallup[]>([]);
   const [codeInput, setCodeInput] = useState<string>("");
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qCode = String(params.get("code") || "").trim();
+    if (qCode) {
+      setCodeInput(qCode);
+    }
+  }, []);
   const [unlocked, setUnlocked] = useState<boolean>(false);
   const [codeError, setCodeError] = useState<string>("");
   const [rememberMe, setRememberMe] = useState<boolean>(true);
