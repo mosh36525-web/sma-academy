@@ -211,13 +211,21 @@ export async function POST(req: NextRequest) {
         error: err instanceof Error ? err.message : "OneSignal request failed",
       }));
 
-      if (oneSignalResult.ok) {
+      if (oneSignalResult.ok && oneSignalResult.sent > 0) {
         return NextResponse.json({
           ok: true,
           provider: "onesignal",
           sent: oneSignalResult.sent,
           total: Math.max(oneSignalResult.sent, body.targetPlayerIds?.length || 1),
           errors,
+        });
+      }
+
+      if (oneSignalResult.ok && oneSignalResult.sent === 0 && oneSignalResult.error) {
+        errors.push({
+          endpoint: "onesignal",
+          statusCode: 200,
+          message: String(oneSignalResult.error).slice(0, 200),
         });
       }
 
@@ -320,3 +328,4 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
