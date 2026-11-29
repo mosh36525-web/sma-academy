@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { BellRing, Lock, LogOut, Megaphone, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { BellRing, Lock, LogOut, Megaphone, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { loadAdminStats, loadPlayers, playerLink, sendNtfy, SITE_URL, type AdminStats, type Player } from "@/lib/api";
 import { Chip, CopyButton, PageHead, Panel, Stat, useLive } from "@/components/hud";
 import {
-  ANNOUNCEMENTS_STORAGE_KEY,
-  DEFAULT_ANNOUNCEMENTS,
   readStoredAnnouncements,
   writeStoredAnnouncements,
   type AnnouncementItem,
@@ -71,23 +69,14 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     setNewsTitle("");
     setNewsDate("");
     setNewsBody("");
-    setNewsMsg("تم نشر الخبر في الصفحة الرئيسية للأكاديمية.");
+    setNewsMsg("تم نشر المنشور في الصفحة الرئيسية للأكاديمية.");
   }
 
   function handleDeleteNews(id: string) {
     const updated = newsList.filter((item) => item.id !== id);
     setNewsList(updated);
     writeStoredAnnouncements(updated);
-    setNewsMsg("تم حذف الإعلان.");
-  }
-
-  function handleResetNews() {
-    setNewsList(DEFAULT_ANNOUNCEMENTS);
-    writeStoredAnnouncements(DEFAULT_ANNOUNCEMENTS);
-    try {
-      window.localStorage.setItem(ANNOUNCEMENTS_STORAGE_KEY, JSON.stringify(DEFAULT_ANNOUNCEMENTS));
-    } catch {}
-    setNewsMsg("تمت استعادة الإعلانات الافتراضية.");
+    setNewsMsg("تم مسح المنشور.");
   }
 
   async function testNtfy() {
@@ -107,7 +96,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     <>
       <PageHead
         title="لوحة الإدارة"
-        sub="نشر أخبار الأكاديمية العامة، متابعة الإحصاءات، والبحث عن اللاعبين وأكوادهم."
+        sub="نشر ومسح منشورات الأكاديمية العامة، متابعة الإحصاءات، والبحث عن اللاعبين وأكوادهم."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -132,7 +121,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="اللاعبون" value={stats.data.counts.players ?? "—"} tone="sig" />
-        <Stat label="الأخبار المنشورة" value={newsList.length} tone="ok" />
+        <Stat label="المنشورات" value={newsList.length} tone="ok" />
         <Stat label="الاختبارات" value={stats.data.counts.trials ?? "—"} tone="wait" />
         <Stat label="المعرض" value={stats.data.counts.gallery ?? "—"} />
         <Stat label="المشرفون" value={stats.data.counts.admins ?? "—"} />
@@ -140,25 +129,19 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 
       <div className="mt-6">
         <Panel
-          title="نشر وإدارة أخبار وإعلانات الأكاديمية"
+          title="نشر ومسح منشورات الأكاديمية"
           aside={
-            <div className="flex items-center gap-2">
-              <Chip tone="sig">
-                <Megaphone className="h-3.5 w-3.5" />
-                <span>أخبار عامة</span>
-              </Chip>
-              <button type="button" className="hud-btn" onClick={handleResetNews}>
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>الافتراضي</span>
-              </button>
-            </div>
+            <Chip tone="sig">
+              <Megaphone className="h-3.5 w-3.5" />
+              <span>منشورات الإدارة ({newsList.length})</span>
+            </Chip>
           }
         >
           <form onSubmit={handleAddNews} className="grid gap-3.5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="news-title" className="hud-dim mb-1 block text-xs font-semibold">
-                  عنوان الخبر أو الإعلان
+                  عنوان المنشور
                 </label>
                 <input
                   id="news-title"
@@ -199,7 +182,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 
             <div>
               <label htmlFor="news-body" className="hud-dim mb-1 block text-xs font-semibold">
-                تفاصيل الخبر
+                نص المنشور
               </label>
               <textarea
                 id="news-body"
@@ -207,14 +190,14 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
                 className="hud-input text-sm"
                 value={newsBody}
                 onChange={(e) => setNewsBody(e.target.value)}
-                placeholder="اكتب الأخبار أو الإعلانات المهمة للأكاديمية هنا..."
+                placeholder="اكتب المنشور أو الخبر هنا..."
               />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button type="submit" className="hud-btn" data-solid="">
                 <Plus className="h-4 w-4" />
-                <span>نشر الخبر في الصفحة الرئيسية</span>
+                <span>نشر المنشور</span>
               </button>
               {newsMsg && (
                 <span role="status" className="text-xs font-semibold text-emerald-400">
@@ -225,28 +208,34 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           </form>
 
           <div className="mt-5 grid gap-2.5 border-t border-white/10 pt-4">
-            {newsList.map((item) => (
-              <div key={item.id} className="hud-row items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-white">{item.title}</span>
-                    <Chip tone="sig">{item.tag}</Chip>
-                    {item.date && <span className="hud-dim hud-num text-xs">{item.date}</span>}
+            {newsList.length > 0 ? (
+              newsList.map((item) => (
+                <div key={item.id} className="hud-row items-start gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-white">{item.title}</span>
+                      <Chip tone="sig">{item.tag}</Chip>
+                      {item.date && <span className="hud-dim hud-num text-xs">{item.date}</span>}
+                    </div>
+                    <p className="hud-dim mt-1 text-xs leading-relaxed">{item.body}</p>
                   </div>
-                  <p className="hud-dim mt-1 text-xs leading-relaxed">{item.body}</p>
+                  <button
+                    type="button"
+                    className="hud-btn shrink-0"
+                    data-tone="bad"
+                    onClick={() => handleDeleteNews(item.id)}
+                    aria-label="مسح المنشور"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>مسح</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  className="hud-btn shrink-0"
-                  data-tone="bad"
-                  onClick={() => handleDeleteNews(item.id)}
-                  aria-label="حذف الإعلان"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>حذف</span>
-                </button>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="hud-dim py-3 text-center text-xs">
+                لا توجد منشورات حالياً. أي منشور تضيفه سيظهر هنا ومعه زر لمسحه.
+              </p>
+            )}
           </div>
         </Panel>
       </div>

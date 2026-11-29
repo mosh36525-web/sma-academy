@@ -46,41 +46,17 @@ interface GalleryItem {
 
 export const ANNOUNCEMENTS_STORAGE_KEY = "sma_academy_news_v1";
 
-export const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
-  {
-    id: "ann-1",
-    title: "انتظام التمارين اليومية — حي الروابي",
-    body: "يرجى من جميع اللاعبين الحضور بالزي الرياضي الكامل قبل موعد التمرين بـ 15 دقيقة والالتزام بتعليمات الجهاز الفني.",
-    tag: "أخبار الأكاديمية",
-    date: "المدينة المنورة",
-  },
-  {
-    id: "ann-2",
-    title: "تحديثات الجدول والانضباط الرياضي",
-    body: "تُعلن إدارة الأكاديمية هنا عن أي مستجدات رسمية، برامج تدريبية، أو تنبيهات عامة تخص منتسبي الأكاديمية.",
-    tag: "إعلان رسمي",
-    date: "حي الروابي",
-  },
-  {
-    id: "ann-3",
-    title: "الاختبارات والمعرض والانضمام للأكاديمية",
-    body: "تستقبل الأكاديمية المواهب الجديدة وفق مواعيد الاختبارات المعلنة، كما يتم توثيق أبرز اللقطات والأنشطة الرياضية أولاً بأول.",
-    tag: "الأكاديمية",
-    date: "مفتوح",
-  },
-];
-
 export function readStoredAnnouncements(): AnnouncementItem[] {
-  if (typeof window === "undefined") return DEFAULT_ANNOUNCEMENTS;
+  if (typeof window === "undefined") return [];
   try {
     const raw = window.localStorage.getItem(ANNOUNCEMENTS_STORAGE_KEY);
-    if (!raw) return DEFAULT_ANNOUNCEMENTS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed.filter((item) => item && item.title && item.body);
     }
   } catch {}
-  return DEFAULT_ANNOUNCEMENTS;
+  return [];
 }
 
 export function writeStoredAnnouncements(items: AnnouncementItem[]) {
@@ -139,7 +115,7 @@ async function loadHomeFeed() {
 }
 
 const INITIAL_FEED = {
-  announcements: DEFAULT_ANNOUNCEMENTS,
+  announcements: [] as AnnouncementItem[],
   trials: [] as TrialItem[],
   gallery: [] as GalleryItem[],
   trialsCount: 0,
@@ -311,35 +287,43 @@ export default function HomePage() {
             </Chip>
           }
         >
-          <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-            {feed.data.announcements.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/45 p-4"
-              >
-                <div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <Chip tone="sig">
-                      <Bell className="h-3 w-3" />
-                      <span>{item.tag || "خبر الأكاديمية"}</span>
-                    </Chip>
-                    {item.date && (
-                      <span className="hud-dim flex items-center gap-1 text-xs">
-                        <Calendar className="h-3 w-3" />
-                        <span className="hud-num">{item.date}</span>
-                      </span>
-                    )}
+          {feed.data.announcements.length > 0 ? (
+            <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+              {feed.data.announcements.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col justify-between rounded-2xl border border-white/10 bg-black/45 p-4"
+                >
+                  <div>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <Chip tone="sig">
+                        <Bell className="h-3 w-3" />
+                        <span>{item.tag || "خبر الأكاديمية"}</span>
+                      </Chip>
+                      {item.date && (
+                        <span className="hud-dim flex items-center gap-1 text-xs">
+                          <Calendar className="h-3 w-3" />
+                          <span className="hud-num">{item.date}</span>
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mb-1.5 text-base font-bold text-white">{item.title}</h3>
+                    <p className="hud-dim text-sm leading-relaxed">{item.body}</p>
                   </div>
-                  <h3 className="mb-1.5 text-base font-bold text-white">{item.title}</h3>
-                  <p className="hud-dim text-sm leading-relaxed">{item.body}</p>
+                  <div className="hud-dim mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-xs">
+                    <MapPin className="h-3.5 w-3.5 text-red-400" />
+                    <span>أكاديمية المدينة المنورة • حي الروابي</span>
+                  </div>
                 </div>
-                <div className="hud-dim mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-xs">
-                  <MapPin className="h-3.5 w-3.5 text-red-400" />
-                  <span>أكاديمية المدينة المنورة • حي الروابي</span>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-black/40 p-5 text-center">
+              <p className="hud-dim text-sm">
+                لا توجد أخبار منشورة حالياً. يمكن للإدارة إضافة الأخبار والإعلانات الجديدة من لوحة الإدارة.
+              </p>
+            </div>
+          )}
         </Panel>
       </div>
 
@@ -525,7 +509,7 @@ export default function HomePage() {
 
         <Panel title="مركز الإدارة والأخبار" aside={<Chip tone="wait">CONTROL CENTER</Chip>}>
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            نشر أخبار وإعلانات الأكاديمية، ومتابعة إحصاءات اللاعبين والاختبارات والمعرض من لوحة الإدارة.
+            نشر وحذف أخبار وإعلانات الأكاديمية، ومتابعة إحصاءات اللاعبين والاختبارات والمعرض من لوحة الإدارة.
           </p>
           <div className="flex gap-2">
             <Link href="/admin" className="hud-btn flex-1 justify-center">
