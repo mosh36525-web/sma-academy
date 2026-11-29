@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { Bell, Calendar, CheckCircle2, MapPin, RefreshCw } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Bell, Calendar, CheckCircle2, Lock, LogOut, MapPin, RefreshCw, ShieldCheck } from "lucide-react";
 import { callupMessage, finishCallup, loadCallups, sendNtfy, SITE_URL, type Callup } from "@/lib/api";
 import { Chip, CopyButton, PageHead, Panel, Ring, SegBar, Stat, StatusChip, useLive } from "@/components/hud";
+
+const COACH_AUTH_KEY = "sma_coach_auth_v1";
+const DEFAULT_COACH_PIN = (process.env.NEXT_PUBLIC_COACH_PIN || "").trim().toUpperCase();
 
 function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -124,7 +127,7 @@ function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
   );
 }
 
-export default function CoachPage() {
+function CoachDashboard({ onLogout }: { onLogout: () => void }) {
   const { data, error, loading, reload } = useLive(loadCallups, [] as Callup[], 5000);
   const active = data.filter((c) => !c.closed);
   const sum = active.reduce(
@@ -144,10 +147,16 @@ export default function CoachPage() {
         title="لوحة المدرب"
         sub="متابعة جاهزية الاستدعاءات النشطة وإرسال التنبيهات — تحديث تلقائي كل 5 ثوانٍ."
         aside={
-          <button type="button" className="hud-btn" onClick={reload}>
-            <RefreshCw className="h-4 w-4" />
-            <span>تحديث الآن</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="hud-btn" onClick={reload}>
+              <RefreshCw className="h-4 w-4" />
+              <span>تحديث الآن</span>
+            </button>
+            <button type="button" className="hud-btn" data-tone="bad" onClick={onLogout}>
+              <LogOut className="h-4 w-4" />
+              <span>خروج</span>
+            </button>
+          </div>
         }
       />
 
@@ -182,4 +191,144 @@ export default function CoachPage() {
       )}
     </>
   );
+}
+
+export default function CoachPage() {
+  const [authorized, setAuthorized] = useState(false);
+  const [codeInput, setCodeInput] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  useEffect(() => {
+    try {
+      const saved = window.sessionStorage.getItem(COACH_AUTH_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { ok?: boolean };
+        if (parsed?.ok) {
+          setAuthorized(true);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    function preventDoubleClickZoom(e: MouseEvent) {
+      if (e.detail > 1) {
+        e.preventDefault();
+      }
+    }
+    document.addEventListener("dblclick", preventDoubleClickZoom, { passive: false });
+    return () => document.removeEventListener("dblclick", preventDoubleClickZoom);
+  }, []);
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    const cleaned = codeInput.trim().toUpperCase();
+    if (!cleaned) {
+      setAuthError("أدخل رمز دخول المدرب أولاً.");
+      return;
+    }
+
+    setChecking(true);
+    setAuthError("");
+
+    try {
+      let matched = false;
+      try {
+        const res = await fetch("/api/coaches", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data?.coaches) ? data.coaches : Array.isArray(data) ? data : [];
+          matched = list.some(
+            (row: any) => String(row?.access_code ?? row?.accessCode ?? row?.code ?? "").trim().toUpperCase() === cleaned
+          );
+        }
+      } catch {
+        // fallback to env pin if coaches endpoint is unavailable
+      }
+
+      if (!matched && DEFAULT_COACH_PIN && cleaned === DEFAULT_COACH_PIN) {
+        matched = true;
+      }
+
+      if (!matched) {
+        setAuthError("رمز دخول المدرب غير صحيح.");
+        setChecking(false);
+        return;
+      }
+
+      try {
+        window.sessionStorage.setItem(COACH_AUTH_KEY, JSON.stringify({ ok: true }));
+      } catch {
+        // ignore
+      }
+
+      setAuthorized(true);
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  function handleLogout() {
+    try {
+      window.sessionStorage.removeItem(COACH_AUTH_KEY);
+    } catch {
+      // ignore
+    }
+    setAuthorized(false);
+    setCodeInput("");
+  }
+
+  if (!authorized) {
+    return (
+      <>
+        <PageHead
+          title="دخول المدرب"
+          sub="أدخل رمز الوصول الخاص بالمدرب للوصول إلى لوحة متابعة الاستدعاءات والماتشات."
+        />
+
+        <div className="mx-auto max-w-md">
+          <Panel
+            title="تسجيل دخول المدرب"
+            aside={
+              <Chip tone="sig">
+                <Lock className="h-3.5 w-3.5" />
+                <span>COACH AUTH</span>
+              </Chip>
+            }
+          >
+            <form onSubmit={handleLogin} className="grid gap-4">
+              <div>
+                <label htmlFor="coach-code" className="hud-dim mb-1.5 block text-xs font-semibold">
+                  رمز دخول المدرب
+                </label>
+                <input
+                  id="coach-code"
+                  type="password"
+                  className="hud-input hud-num text-lg font-bold tracking-widest"
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value)}
+                  placeholder="أدخل رمز المدرب"
+                  autoComplete="off"
+                />
+              </div>
+
+              {authError && (
+                <p role="alert" className="text-xs font-semibold text-red-400">
+                  {authError}
+                </p>
+              )}
+
+              <button type="submit" className="hud-btn w-full justify-center" data-solid="" disabled={checking}>
+                <ShieldCheck className="h-4 w-4" />
+                <span>{checking ? "جارٍ التحقق..." : "دخول لوحة المدرب"}</span>
+              </button>
+            </form>
+          </Panel>
+        </div>
+      </>
+    );
+  }
+
+  return <CoachDashboard onLogout={handleLogout} />;
 }

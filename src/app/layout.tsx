@@ -1,42 +1,39 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_Arabic, Chakra_Petch } from "next/font/google";
+import { Cairo, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { Footer, SystemBar } from "@/components/hud";
-import { SITE_URL } from "@/lib/api";
+import { Shell } from "@/components/hud";
 
-const arabic = IBM_Plex_Sans_Arabic({
+const cairo = Cairo({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-arabic",
-  display: "swap",
+  weight: ["400", "600", "700"],
+  variable: "--font-cairo",
 });
 
-const hud = Chakra_Petch({
+const mono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-hud",
-  display: "swap",
+  weight: ["500", "700"],
+  variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL),
   title: "Almadinah Academy | المدينة المنورة • حي الروابي",
-  description: "منصة إدارة الاستدعاءات والجاهزية الرياضية لأكاديمية المدينة المنورة في حي الروابي.",
+  description: "منصة إدارة اللاعبين والاستدعاءات والمتابعة الفورية لأكاديمية المدينة المنورة.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#070709",
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  viewportFit: "cover",
+  themeColor: "#060608",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" className={`${arabic.variable} ${hud.variable}`}>
-      <body className="flex min-h-screen flex-col">
-        <SystemBar />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">{children}</main>
-        <Footer />
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${mono.variable} dark`}>
+      <body className="min-h-dvh w-full overflow-x-hidden antialiased selection:bg-red-600/35 selection:text-white">
+        <Shell>{children}</Shell>
       </body>
     </html>
   );
