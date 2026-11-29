@@ -49,6 +49,8 @@ function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
   const pct = total ? Math.round((confirmed / total) * 100) : 0;
 
   async function notify() {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timerId = controller ? setTimeout(() => controller.abort(), 4000) : null;
     setBusy(true);
     setNote("");
     try {
@@ -60,6 +62,7 @@ function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
       setNote("تم إرسال التنبيه بنجاح");
     } catch {
       setNote("تعذر إرسال التنبيه. تحقق من إعدادات ntfy.");
+    if (timerId) clearTimeout(timerId);
     } finally {
       setBusy(false);
     }
@@ -277,6 +280,7 @@ export default function CoachPage() {
     }
 
     setChecking(true);
+    setTimeout(() => setChecking(false), 6000);
     setAuthError("");
 
     try {
@@ -311,6 +315,7 @@ export default function CoachPage() {
       }
 
       setAuthorized(true);
+    if (timerId) clearTimeout(timerId);
     } finally {
       setChecking(false);
     }

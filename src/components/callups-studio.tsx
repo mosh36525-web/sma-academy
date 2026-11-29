@@ -39,6 +39,39 @@ function writeLocalCallups(items: CallupRecord[]) {
   } catch {}
 }
 
+
+async function dispatchCallupNtfy(title: string, message: string): Promise<boolean> {
+  const topic =
+    (typeof window !== "undefined" &&
+      (window.localStorage.getItem("sma_ntfy_topic") ||
+        window.localStorage.getItem("ntfy_topic") ||
+        "")) ||
+    "sma-academy-callups";
+
+  try {
+    const res = await fetch("/api/ntfy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic, title, message }),
+    });
+    if (res.ok) return true;
+  } catch {}
+
+  try {
+    const directRes = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+      method: "POST",
+      headers: {
+        "Title": encodeURIComponent(title),
+        "Priority": "high",
+      },
+      body: message,
+    });
+    return directRes.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function CallupsStudio({ compact = false }: { compact?: boolean }) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [callups, setCallups] = useState<CallupRecord[]>(() => readLocalCallups());
@@ -163,9 +196,19 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
     writeLocalCallups(updated);
 
     if (notifyPush) {
-      try {
-        await sendNtfy({
-          title: `استدعاء جديد: ${record.playerName}`,
+      const ntfyTitle = `استدعاء جديد: ${record.playerName}`;
+      const ntfyBody = `${record.callupType}${record.playerCode ? ` (${record.playerCode})` : ""} | الموعد: ${record.dateTime} | الموقع: ${record.location}${record.notes ? ` | ملاحظات: ${record.notes}` : ""}`;
+      try { await sendNtfy({ title: ntfyTitle, message: ntfyBody }); } catch {}
+      const sentOk = await dispatchCallupNtfy(ntfyTitle, ntfyBody);
+      setSubmitting(false);
+      setFeedback({
+        ok: true,
+        text: sentOk
+          ? "تم إرسال الاستدعاء وإرسال التنبيه إلى ntfy بنجاح."
+          : "تم حفظ الاستدعاء، وتأكد من ضبط اسم قناة ntfy لاستقبال الإشعار.",
+      });
+      return;
+    }`,
           message: `${record.callupType}${record.playerCode ? ` (${record.playerCode})` : ""} — ${record.dateTime} — ${record.location}`,
         });
       } catch {}
