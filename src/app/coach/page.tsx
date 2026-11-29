@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import PwaStatusBar from "../../components/PwaStatusBar";
@@ -462,6 +462,33 @@ export default function CoachPage() {
         const firstPushErr = Array.isArray(pushData?.errors) && pushData.errors.length > 0
           ? ` | خطأ: ${pushData.errors[0].statusCode || ""} ${pushData.errors[0].message || ""}`.trim()
           : "";
+      try {
+        const originUrl = typeof window !== "undefined" ? window.location.origin : "https://sma-academy.vercel.app";
+        const playerLink = `${originUrl}/player`;
+        const venueText = newCallup.location || newCallup.venue || "ملعب الأكاديمية";
+        const timeText = [newCallup.matchDate, newCallup.matchTime].filter(Boolean).join(" - ");
+        const ntfyMsg = [
+          `استدعاء مباراة: ${newCallup.matchTitle || opponent.trim()}`,
+          timeText ? `الموعد: ${timeText}` : "",
+          `الملعب: ${venueText}`,
+          `اللاعبون المختارون: ${selectedSquad.length}`,
+          newCallup.notes ? `ملاحظات: ${newCallup.notes}` : "",
+        ].filter(Boolean).join("\n");
+
+        await fetch("/api/ntfy", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topic: process.env.NEXT_PUBLIC_NTFY_TOPIC || "sma-test-2006",
+            title: "SMA Academy Match Callup",
+            message: ntfyMsg,
+            url: playerLink,
+            priority: "urgent",
+          }),
+        });
+      } catch {
+        // ignore ntfy network error
+      }
         if (pushRes.ok && pushData?.ok) {
           setNotice(`تم إرسال الاستدعاء وإشعار Push (${pushData.sent ?? 0}/${pushData.total ?? 0} جهاز)${firstPushErr}`);
         } else if (pushData?.error) {
