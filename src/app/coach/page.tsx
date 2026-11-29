@@ -367,10 +367,10 @@ export default function CoachPage() {
               <label className="my-2 flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-black/35 px-3 py-2 text-xs font-semibold text-zinc-200">
           <input
             type="checkbox"
-            checked={remember_src_app_coach_page_tsx}
+            checked={typeof window !== "undefined" && window.__SMA_REMEMBER__ ? window.__SMA_REMEMBER__.getRemember("coach") : true}
             onChange={(e) => {
               const checked = e.target.checked;
-              setRemember_src_app_coach_page_tsx(checked);
+              window.__SMA_REMEMBER__?.set("coach", (document.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement | null)?.value || "", Boolean(checked));
               const inp = document.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement | null;
               window.__SMA_REMEMBER__?.set("src_app_coach_page_tsx", inp?.value || "", checked);
             }}
