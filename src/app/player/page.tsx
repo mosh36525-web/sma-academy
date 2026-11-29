@@ -574,6 +574,42 @@ const handleEnableNotifications = async () => {
                 }`}
               >
 <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
+      {/* أزرار تأكيد الجاهزية للاستدعاء النشط */}
+      {player && latestCallup && (
+        <div className="max-w-5xl mx-auto p-4 rounded-2xl border border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs">
+            <div className="font-bold text-white mb-0.5">
+              تأكيد الجاهزية لمباراة: {latestCallup.matchTitle || latestCallup.opponent || "مباراة قادمة"}
+            </div>
+            <div className="text-slate-400">
+              الحالة الحالية:{" "}
+              <strong className={player.matchCallupStatus === "CONFIRMED" ? "text-emerald-400" : player.matchCallupStatus === "APOLOGIZED" ? "text-rose-400" : "text-amber-300"}>
+                {player.matchCallupStatus === "CONFIRMED"
+                  ? "جاهز ومؤكد ✓"
+                  : player.matchCallupStatus === "APOLOGIZED"
+                    ? "معتذر"
+                    : "بانتظار التأكيد"}
+              </strong>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleCallupResponse("CONFIRMED")}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer"
+            >
+              تأكيد الجاهزية
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCallupResponse("APOLOGIZED")}
+              className="px-3.5 py-2 rounded-xl border border-rose-500/40 text-rose-300 hover:bg-rose-500/15 text-xs font-semibold transition cursor-pointer"
+            >
+              اعتذار
+            </button>
+          </div>
+        </div>
+      )}
                 <div className="space-y-1">
                   <div className="text-sm font-extrabold">
                     {isExpiredSub
