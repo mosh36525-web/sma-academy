@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { loadPlayers, loadCoaches } from "@/lib/academyStore";
@@ -102,12 +102,12 @@ export default function HomePage() {
           <div className="flex items-center gap-3">
             <img
               src="/logo.png"
-              alt="شعار أكاديمية المدينة الرياضية"
+              alt="شعار Almadinah Academy"
               className="w-12 h-12 object-contain rounded-lg bg-white/5 p-1"
             />
             <div>
               <h1 className="text-base md:text-lg font-extrabold text-white tracking-wide">
-                أكاديمية المدينة الرياضية
+                Almadinah Academy
               </h1>
               <p className="text-xs text-amber-400 font-semibold">
                 S.M.A • تأسست عام 1434هـ
@@ -170,7 +170,7 @@ export default function HomePage() {
       <section className="relative overflow-hidden py-16 md:py-24 px-4">
         <img
           src={HERO_IMAGE}
-          alt="ملعب أكاديمية المدينة الرياضية"
+          alt="ملعب Almadinah Academy"
           className="absolute inset-0 w-full h-full object-cover opacity-20"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#2A080C]/85 via-[#0F172A]/90 to-[#0B1120]" />
@@ -184,7 +184,7 @@ export default function HomePage() {
           <h2 className="text-3xl md:text-5xl font-black text-white leading-tight">
             نصنع نجوم المستقبل في{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-l from-amber-400 to-red-500">
-              أكاديمية المدينة الرياضية
+              Almadinah Academy
             </span>
           </h2>
 
@@ -233,7 +233,7 @@ export default function HomePage() {
       <section id="features" className="max-w-6xl mx-auto px-4 py-16 space-y-10">
         <div className="text-center space-y-2">
           <h3 className="text-2xl md:text-3xl font-extrabold text-white">
-            لماذا منظومة أكاديمية المدينة مختلفة؟
+            لماذا منظومة Almadinah Academy مختلفة؟
           </h3>
           <p className="text-slate-400 text-sm md:text-base">
             نربط بين التدريب الميداني والتقنية الحديثة لمتابعة تطور كل لاعب بدقة
@@ -393,7 +393,7 @@ export default function HomePage() {
 
       <footer id="location" className="border-t border-slate-800 bg-[#070B14] py-8 px-4 text-center text-sm text-slate-400">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <p>© 2026 أكاديمية المدينة الرياضية (S.M.A) - حي الروابي، المدينة المنورة</p>
+          <p>© 2026 Almadinah Academy - حي الروابي، المدينة المنورة</p>
           <a
             href="https://maps.google.com/?q=أكاديمية+المدينه+حي+الروابي+المدينة+المنورة"
             target="_blank"

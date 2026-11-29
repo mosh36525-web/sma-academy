@@ -1,4 +1,4 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
 
@@ -8,13 +8,12 @@ const cairo = Cairo({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#881337",
+  themeColor: "#0f172a",
 };
 
 export const metadata: Metadata = {
-  title: "أكاديمية المدينة الرياضية (S.M.A)",
-  description:
-    "منظومة أكاديمية المدينة الرياضية بحي الروابي بالمدينة المنورة — تأسست عام 1434هـ",
+  title: "Almadinah Academy",
+  description: "Almadinah Academy — Player Cards, Match Callups & Live Readiness Platform",
   manifest: "/manifest.json",
 };
 
@@ -25,7 +24,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ar" dir="rtl">
-      <body className={`${cairo.className} bg-[#0B1120] text-slate-100 antialiased`}>
+      <body className={`${cairo.className} min-h-screen bg-[#070d19] text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200`}>
         {children}
         <script
           dangerouslySetInnerHTML={{
@@ -42,4 +41,3 @@ export default function RootLayout({
     </html>
   );
 }
-

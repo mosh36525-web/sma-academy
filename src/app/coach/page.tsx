@@ -50,7 +50,7 @@ export default function CoachPage() {
   const [selectedSquad, setSelectedSquad] = useState<string[]>([]);
 
   const [opponent, setOpponent] = useState("");
-  const [venue, setVenue] = useState("ملعب أكاديمية المدينة - حي الروابي");
+  const [venue, setVenue] = useState("ملعب Almadinah Academy - حي الروابي");
   const [gatheringTime, setGatheringTime] = useState("4:30 مساءً");
   const [matchTime, setMatchTime] = useState("5:30 مساءً");
   const [callupMessage, setCallupMessage] = useState(
@@ -314,7 +314,7 @@ export default function CoachPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...(targetTopic ? { topic: targetTopic } : {}),
-              title: "SMA Reminder",
+              title: "Almadinah Academy Reminder",
               message: reminderMsg,
               url: reminderUrl,
               actionLabel: "تأكيد الجاهزية",
@@ -538,7 +538,7 @@ export default function CoachPage() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 ...(customTopic ? { topic: customTopic } : {}),
-                title: "SMA Callup",
+                title: "Almadinah Academy Callup",
                 message: playerMsg,
                 url: perPlayerLink,
                 priority: "urgent",

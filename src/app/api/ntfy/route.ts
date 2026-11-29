@@ -14,8 +14,8 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const topic = sanitizeTopic(body.topic);
-    const rawTitle = String(body.title || "SMA Callup").trim();
-    const safeTitle = rawTitle.replace(/[^\x20-\x7E]/g, "").replace(/\s*-\s*$/, "").trim() || "SMA Callup";
+    const rawTitle = String(body.title || "Almadinah Academy Callup").trim();
+    const safeTitle = rawTitle.replace(/[^\x20-\x7E]/g, "").replace(/\s*-\s*$/, "").trim() || "Almadinah Academy Callup";
     const message = String(body.message || body.body || "").trim();
     const url = String(body.url || "/player").trim();
     const actionLabel = String(body.actionLabel || "فتح بطاقة اللاعب").trim();

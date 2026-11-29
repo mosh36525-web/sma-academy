@@ -388,7 +388,7 @@ const handleEnableNotifications = async () => {
         <div className="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-black text-white">دخول اللاعب • أكاديمية المدينة</h1>
+              <h1 className="text-xl font-black text-white">دخول اللاعب • Almadinah Academy</h1>
               <p className="text-xs text-slate-400 mt-1">أدخل كودك الخاص لعرض صورتك وتقييماتك</p>
             </div>
             <a
@@ -467,7 +467,7 @@ const handleEnableNotifications = async () => {
 <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
-          <h1 className="text-xl md:text-2xl font-black text-white">بطاقة اللاعب • أكاديمية المدينة</h1>
+          <h1 className="text-xl md:text-2xl font-black text-white">Almadinah Academy • بطاقة اللاعب</h1>
           <p className="text-xs text-slate-400">متابعة المستوى، المهارات، الإنجازات، واستدعاء المباريات</p>
         </div>
         <div className="flex items-center gap-2">
@@ -576,7 +576,7 @@ const handleEnableNotifications = async () => {
 <div className="max-w-6xl mx-auto px-4 pt-3"><PwaStatusBar /></div>
       {/* أزرار تأكيد الجاهزية للاستدعاء النشط */}
       {player && latestCallup && (
-        <div className="max-w-5xl mx-auto p-4 rounded-2xl border border-slate-800 bg-slate-900/80 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto p-4 md:p-5 rounded-2xl border border-emerald-500/20 bg-gradient-to-l from-slate-900/95 via-slate-900/85 to-emerald-950/25 shadow-lg shadow-black/25 flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs">
             <div className="font-bold text-white mb-0.5">
               تأكيد الجاهزية لمباراة: {latestCallup.matchTitle || latestCallup.opponent || "مباراة قادمة"}

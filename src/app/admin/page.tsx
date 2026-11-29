@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useState } from "react";
 import PwaStatusBar from "../../components/PwaStatusBar";
@@ -295,8 +295,8 @@ export default function AdminPage() {
       caption:
         imgCaption.trim() ||
         (isVideoLink
-          ? "فيديو من تدريبات وأنشطة أكاديمية المدينة الرياضية"
-          : "لقطة من أنشطة أكاديمية المدينة الرياضية بحي الروابي"),
+          ? "فيديو من تدريبات وأنشطة Almadinah Academy"
+          : "لقطة من أنشطة Almadinah Academy بحي الروابي"),
     } as unknown as ShowcaseItem;
 
     const updated = [newItem, ...gallery];
@@ -509,7 +509,7 @@ export default function AdminPage() {
             <Shield className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-xl md:text-2xl font-black text-white">لوحة الإدارة • أكاديمية المدينة</h1>
+            <h1 className="text-xl md:text-2xl font-black text-white">لوحة الإدارة • Almadinah Academy</h1>
             <p className="text-xs text-slate-400">إدارة الصلاحيات، صور العرض، واشتراكات اللاعبين</p>
           </div>
         </div>
