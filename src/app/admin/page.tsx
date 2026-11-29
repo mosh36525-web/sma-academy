@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { BellRing, Lock, LogOut, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { BellRing, Lock, LogOut, Megaphone, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { loadAdminStats, loadPlayers, playerLink, sendNtfy, SITE_URL, type AdminStats, type Player } from "@/lib/api";
 import { Chip, CopyButton, PageHead, Panel, Stat, useLive } from "@/components/hud";
+import {
+  ANNOUNCEMENTS_STORAGE_KEY,
+  DEFAULT_ANNOUNCEMENTS,
+  readStoredAnnouncements,
+  writeStoredAnnouncements,
+  type AnnouncementItem,
+} from "@/app/page";
 
 const ADMIN_AUTH_KEY = "sma_admin_auth_v1";
 const DEFAULT_ADMIN_PIN = (process.env.NEXT_PUBLIC_ADMIN_PIN || "").trim().toUpperCase();
@@ -20,6 +27,17 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
   const [note, setNote] = useState("");
   const [perm, setPerm] = useState("—");
 
+  const [newsList, setNewsList] = useState<AnnouncementItem[]>(() => readStoredAnnouncements());
+  const [newsTitle, setNewsTitle] = useState("");
+  const [newsTag, setNewsTag] = useState("أخبار الأكاديمية");
+  const [newsDate, setNewsDate] = useState("");
+  const [newsBody, setNewsBody] = useState("");
+  const [newsMsg, setNewsMsg] = useState("");
+
+  useEffect(() => {
+    setNewsList(readStoredAnnouncements());
+  }, []);
+
   useEffect(() => {
     if (typeof Notification === "undefined") setPerm("N/A");
     else if (Notification.permission === "granted") setPerm("ON");
@@ -31,6 +49,46 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     const s = q.trim().toLowerCase();
     return !s || p.name.toLowerCase().includes(s) || p.code.toLowerCase().includes(s) || p.position.toLowerCase().includes(s);
   });
+
+  function handleAddNews(e: FormEvent) {
+    e.preventDefault();
+    const title = newsTitle.trim();
+    const body = newsBody.trim();
+    if (!title || !body) {
+      setNewsMsg("يرجى كتابة عنوان الخبر ونص الإعلان.");
+      return;
+    }
+    const newItem: AnnouncementItem = {
+      id: `news-${Date.now()}`,
+      title,
+      body,
+      tag: newsTag.trim() || "أخبار الأكاديمية",
+      date: newsDate.trim() || "المدينة المنورة",
+    };
+    const updated = [newItem, ...newsList];
+    setNewsList(updated);
+    writeStoredAnnouncements(updated);
+    setNewsTitle("");
+    setNewsDate("");
+    setNewsBody("");
+    setNewsMsg("تم نشر الخبر في الصفحة الرئيسية للأكاديمية.");
+  }
+
+  function handleDeleteNews(id: string) {
+    const updated = newsList.filter((item) => item.id !== id);
+    setNewsList(updated);
+    writeStoredAnnouncements(updated);
+    setNewsMsg("تم حذف الإعلان.");
+  }
+
+  function handleResetNews() {
+    setNewsList(DEFAULT_ANNOUNCEMENTS);
+    writeStoredAnnouncements(DEFAULT_ANNOUNCEMENTS);
+    try {
+      window.localStorage.setItem(ANNOUNCEMENTS_STORAGE_KEY, JSON.stringify(DEFAULT_ANNOUNCEMENTS));
+    } catch {}
+    setNewsMsg("تمت استعادة الإعلانات الافتراضية.");
+  }
 
   async function testNtfy() {
     setNote("");
@@ -49,7 +107,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     <>
       <PageHead
         title="لوحة الإدارة"
-        sub="متابعة إحصاءات النظام، حالة المسارات، والبحث السريع عن اللاعبين وأكوادهم."
+        sub="نشر أخبار الأكاديمية العامة، متابعة الإحصاءات، والبحث عن اللاعبين وأكوادهم."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -58,6 +116,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
               onClick={() => {
                 stats.reload();
                 players.reload();
+                setNewsList(readStoredAnnouncements());
               }}
             >
               <RefreshCw className="h-4 w-4" />
@@ -73,10 +132,123 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="اللاعبون" value={stats.data.counts.players ?? "—"} tone="sig" />
-        <Stat label="الاستدعاءات النشطة" value={stats.data.counts.activeCallups ?? "—"} tone="ok" />
+        <Stat label="الأخبار المنشورة" value={newsList.length} tone="ok" />
         <Stat label="الاختبارات" value={stats.data.counts.trials ?? "—"} tone="wait" />
         <Stat label="المعرض" value={stats.data.counts.gallery ?? "—"} />
         <Stat label="المشرفون" value={stats.data.counts.admins ?? "—"} />
+      </div>
+
+      <div className="mt-6">
+        <Panel
+          title="نشر وإدارة أخبار وإعلانات الأكاديمية"
+          aside={
+            <div className="flex items-center gap-2">
+              <Chip tone="sig">
+                <Megaphone className="h-3.5 w-3.5" />
+                <span>أخبار عامة</span>
+              </Chip>
+              <button type="button" className="hud-btn" onClick={handleResetNews}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>الافتراضي</span>
+              </button>
+            </div>
+          }
+        >
+          <form onSubmit={handleAddNews} className="grid gap-3.5">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="news-title" className="hud-dim mb-1 block text-xs font-semibold">
+                  عنوان الخبر أو الإعلان
+                </label>
+                <input
+                  id="news-title"
+                  className="hud-input text-sm"
+                  value={newsTitle}
+                  onChange={(e) => setNewsTitle(e.target.value)}
+                  placeholder="مثال: انطلاق معسكر المواهب"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <label htmlFor="news-tag" className="hud-dim mb-1 block text-xs font-semibold">
+                  التصنيف
+                </label>
+                <input
+                  id="news-tag"
+                  className="hud-input text-sm"
+                  value={newsTag}
+                  onChange={(e) => setNewsTag(e.target.value)}
+                  placeholder="أخبار الأكاديمية"
+                  autoComplete="off"
+                />
+              </div>
+              <div>
+                <label htmlFor="news-date" className="hud-dim mb-1 block text-xs font-semibold">
+                  التاريخ أو الموقع
+                </label>
+                <input
+                  id="news-date"
+                  className="hud-input text-sm"
+                  value={newsDate}
+                  onChange={(e) => setNewsDate(e.target.value)}
+                  placeholder="المدينة المنورة • حي الروابي"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="news-body" className="hud-dim mb-1 block text-xs font-semibold">
+                تفاصيل الخبر
+              </label>
+              <textarea
+                id="news-body"
+                rows={3}
+                className="hud-input text-sm"
+                value={newsBody}
+                onChange={(e) => setNewsBody(e.target.value)}
+                placeholder="اكتب الأخبار أو الإعلانات المهمة للأكاديمية هنا..."
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <button type="submit" className="hud-btn" data-solid="">
+                <Plus className="h-4 w-4" />
+                <span>نشر الخبر في الصفحة الرئيسية</span>
+              </button>
+              {newsMsg && (
+                <span role="status" className="text-xs font-semibold text-emerald-400">
+                  {newsMsg}
+                </span>
+              )}
+            </div>
+          </form>
+
+          <div className="mt-5 grid gap-2.5 border-t border-white/10 pt-4">
+            {newsList.map((item) => (
+              <div key={item.id} className="hud-row items-start gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-white">{item.title}</span>
+                    <Chip tone="sig">{item.tag}</Chip>
+                    {item.date && <span className="hud-dim hud-num text-xs">{item.date}</span>}
+                  </div>
+                  <p className="hud-dim mt-1 text-xs leading-relaxed">{item.body}</p>
+                </div>
+                <button
+                  type="button"
+                  className="hud-btn shrink-0"
+                  data-tone="bad"
+                  onClick={() => handleDeleteNews(item.id)}
+                  aria-label="حذف الإعلان"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>حذف</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </Panel>
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -168,9 +340,7 @@ export default function AdminPage() {
           setAuthorized(true);
         }
       }
-    } catch {
-      // ignore storage errors
-    }
+    } catch {}
   }, []);
 
   async function handleAdminLogin(e: FormEvent) {
@@ -198,9 +368,7 @@ export default function AdminPage() {
                 .toUpperCase() === cleaned
           );
         }
-      } catch {
-        // fallback to env pin if admins endpoint is unavailable
-      }
+      } catch {}
 
       if (!matched && DEFAULT_ADMIN_PIN && cleaned === DEFAULT_ADMIN_PIN) {
         matched = true;
@@ -214,9 +382,7 @@ export default function AdminPage() {
 
       try {
         window.sessionStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify({ ok: true }));
-      } catch {
-        // ignore
-      }
+      } catch {}
 
       setAuthorized(true);
     } finally {
@@ -227,9 +393,7 @@ export default function AdminPage() {
   function handleAdminLogout() {
     try {
       window.sessionStorage.removeItem(ADMIN_AUTH_KEY);
-    } catch {
-      // ignore
-    }
+    } catch {}
     setAuthorized(false);
     setPinInput("");
   }

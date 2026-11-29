@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -19,10 +19,9 @@ import {
   Trophy,
   UserCheck,
 } from "lucide-react";
-import { loadCallups, type Callup } from "@/lib/api";
 import { AcademyEmblem, Chip, PageHead, Panel, Stat, useLive } from "@/components/hud";
 
-interface AnnouncementItem {
+export interface AnnouncementItem {
   id: string;
   title: string;
   body: string;
@@ -45,20 +44,22 @@ interface GalleryItem {
   caption?: string;
 }
 
-const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
+export const ANNOUNCEMENTS_STORAGE_KEY = "sma_academy_news_v1";
+
+export const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
   {
     id: "ann-1",
     title: "انتظام التمارين اليومية — حي الروابي",
     body: "يرجى من جميع اللاعبين الحضور بالزي الرياضي الكامل قبل موعد التمرين بـ 15 دقيقة والالتزام بتعليمات الجهاز الفني.",
-    tag: "تنبيه عام",
+    tag: "أخبار الأكاديمية",
     date: "المدينة المنورة",
   },
   {
     id: "ann-2",
-    title: "تأكيد جاهزية الاستدعاءات والبطاقات",
-    body: "يمكن لكل لاعب إدخال كوده في بطاقة اللاعب لتأكيد الحضور أو الاعتذار ومتابعة العداد التنازلي للمباراة القادمة.",
-    tag: "الاستدعاءات",
-    date: "متابعة فورية",
+    title: "تحديثات الجدول والانضباط الرياضي",
+    body: "تُعلن إدارة الأكاديمية هنا عن أي مستجدات رسمية، برامج تدريبية، أو تنبيهات عامة تخص منتسبي الأكاديمية.",
+    tag: "إعلان رسمي",
+    date: "حي الروابي",
   },
   {
     id: "ann-3",
@@ -68,6 +69,26 @@ const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
     date: "مفتوح",
   },
 ];
+
+export function readStoredAnnouncements(): AnnouncementItem[] {
+  if (typeof window === "undefined") return DEFAULT_ANNOUNCEMENTS;
+  try {
+    const raw = window.localStorage.getItem(ANNOUNCEMENTS_STORAGE_KEY);
+    if (!raw) return DEFAULT_ANNOUNCEMENTS;
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.filter((item) => item && item.title && item.body);
+    }
+  } catch {}
+  return DEFAULT_ANNOUNCEMENTS;
+}
+
+export function writeStoredAnnouncements(items: AnnouncementItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ANNOUNCEMENTS_STORAGE_KEY, JSON.stringify(items));
+  } catch {}
+}
 
 function extractArray(raw: unknown, keys: string[]): any[] {
   if (Array.isArray(raw)) return raw;
@@ -81,13 +102,11 @@ function extractArray(raw: unknown, keys: string[]): any[] {
 }
 
 async function loadHomeFeed() {
-  const [callupsRes, trialsRes, galleryRes] = await Promise.allSettled([
-    loadCallups(),
+  const [trialsRes, galleryRes] = await Promise.allSettled([
     fetch("/api/trials", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
     fetch("/api/gallery", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
-  const callups: Callup[] = callupsRes.status === "fulfilled" ? callupsRes.value.filter((c) => !c.closed) : [];
   const trialsArr = extractArray(trialsRes.status === "fulfilled" ? trialsRes.value : null, ["trials", "data", "items"]);
   const galleryArr = extractArray(galleryRes.status === "fulfilled" ? galleryRes.value : null, ["gallery", "images", "data", "items"]);
 
@@ -108,35 +127,12 @@ async function loadHomeFeed() {
     }))
     .filter((item) => Boolean(item.url));
 
-  const announcements: AnnouncementItem[] = [];
-  for (const c of callups) {
-    announcements.push({
-      id: `callup-${c.id}`,
-      title: `استدعاء نشط: ${c.title}`,
-      body: c.message || "يرجى الدخول إلى بطاقة اللاعب وتأكيد الحضور أو الاعتذار.",
-      tag: "استدعاء مباراة",
-      date: [c.when, c.location].filter(Boolean).join(" • ") || undefined,
-    });
-  }
-  for (let i = 0; i < Math.min(trials.length, 3); i++) {
-    const t = trials[i];
-    announcements.push({
-      id: `ann-trial-${t.id}`,
-      title: `اختبار: ${t.title}`,
-      body: t.notes || "تفاصيل الاختبار متاحة لدى إدارة الأكاديمية.",
-      tag: "اختبارات",
-      date: [t.date, t.location].filter(Boolean).join(" • ") || undefined,
-    });
-  }
-  for (const item of DEFAULT_ANNOUNCEMENTS) {
-    announcements.push(item);
-  }
+  const announcements = readStoredAnnouncements();
 
   return {
     announcements,
     trials,
     gallery,
-    activeCallupsCount: callups.length,
     trialsCount: trials.length,
     galleryCount: gallery.length,
   };
@@ -146,7 +142,6 @@ const INITIAL_FEED = {
   announcements: DEFAULT_ANNOUNCEMENTS,
   trials: [] as TrialItem[],
   gallery: [] as GalleryItem[],
-  activeCallupsCount: 0,
   trialsCount: 0,
   galleryCount: 0,
 };
@@ -162,6 +157,12 @@ export default function HomePage() {
   const [trialFeedback, setTrialFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
   const feed = useLive(loadHomeFeed, INITIAL_FEED, 15000);
+
+  useEffect(() => {
+    const syncNews = () => feed.reload();
+    window.addEventListener("storage", syncNews);
+    return () => window.removeEventListener("storage", syncNews);
+  }, [feed]);
 
   function handlePlayerPass(e: FormEvent) {
     e.preventDefault();
@@ -217,7 +218,7 @@ export default function HomePage() {
     <>
       <PageHead
         title="أكاديمية المدينة المنورة"
-        sub="المدينة المنورة • حي الروابي — متابعة الاستدعاءات، إعلانات الأكاديمية، الاختبارات، المعرض، ولوحات المدرب والإدارة."
+        sub="المدينة المنورة • حي الروابي — أخبار الأكاديمية، الاختبارات، المعرض، وبطاقات اللاعبين والمدربين."
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/access" className="hud-btn" data-tone="sig">
@@ -250,7 +251,7 @@ export default function HomePage() {
           </div>
 
           <p className="hud-dim mb-5 text-sm leading-relaxed">
-            منصة إدارة الاستدعاءات والجاهزية الرياضية لأكاديمية المدينة المنورة — إعلانات رسمية، متابعة فورية لحضور اللاعبين، اختبارات المواهب، معرض الصور، وتنظيم متكامل للفرق.
+            منصة أكاديمية المدينة المنورة — أخبار وإعلانات رسمية، اختبارات المواهب، معرض الصور، وتنظيم متكامل للفرق.
           </p>
 
           <div className="flex flex-wrap gap-2.5">
@@ -275,7 +276,7 @@ export default function HomePage() {
           className="border-red-500/30"
         >
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            أدخل كود اللاعب الخاص بك لفتح بطاقتك والرد الفوري على الاستدعاءات ومتابعة العداد التنازلي للمباراة.
+            أدخل كود اللاعب الخاص بك لفتح بطاقتك والاطلاع على التحديثات الخاصة بحسابك.
           </p>
           <form onSubmit={handlePlayerPass} className="grid gap-3.5">
             <input
@@ -294,20 +295,19 @@ export default function HomePage() {
         </Panel>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="الاستدعاءات النشطة" value={feed.data.activeCallupsCount} tone="ok" />
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Stat label="الأخبار المنشورة" value={feed.data.announcements.length} tone="sig" />
         <Stat label="الاختبارات" value={feed.data.trialsCount} tone="wait" />
-        <Stat label="عناصر المعرض" value={feed.data.galleryCount} tone="sig" />
-        <Stat label="الإعلانات المنشورة" value={feed.data.announcements.length} />
+        <Stat label="عناصر المعرض" value={feed.data.galleryCount} tone="ok" />
       </div>
 
       <div className="mt-7">
         <Panel
-          title="إعلانات الأكاديمية والتنبيهات"
+          title="أخبار وإعلانات الأكاديمية"
           aside={
             <Chip tone="sig" live>
               <Megaphone className="h-3.5 w-3.5" />
-              <span>إعلانات رسمية</span>
+              <span>أخبار رسمية</span>
             </Chip>
           }
         >
@@ -319,9 +319,9 @@ export default function HomePage() {
               >
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <Chip tone={item.tag.includes("استدعاء") ? "ok" : "sig"}>
+                    <Chip tone="sig">
                       <Bell className="h-3 w-3" />
-                      <span>{item.tag}</span>
+                      <span>{item.tag || "خبر الأكاديمية"}</span>
                     </Chip>
                     {item.date && (
                       <span className="hud-dim flex items-center gap-1 text-xs">
@@ -505,7 +505,7 @@ export default function HomePage() {
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         <Panel title="لوحة المدرب" aside={<Chip tone="sig">COACH HUB</Chip>}>
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            متابعة جاهزية اللاعبين في الاستدعاءات النشطة، إرسال التنبيهات الفورية، وإنهاء الماتشات بعد انتهائها.
+            متابعة جاهزية اللاعبين، إرسال التنبيهات الفورية، وإدارة الماتشات الخاصة بالفرق للمصرح لهم.
           </p>
           <Link href="/coach" className="hud-btn w-full justify-center">
             <Trophy className="h-4 w-4" />
@@ -515,7 +515,7 @@ export default function HomePage() {
 
         <Panel title="بطاقة اللاعب" aside={<Chip tone="ok">PLAYER PASS</Chip>}>
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            عرض بطاقة العضوية، تأكيد الحضور أو الاعتذار عن التمرين والمباريات، ومتابعة عداد المباراة.
+            عرض بطاقة العضوية ومتابعة التحديثات والاستدعاءات الخاصة باللاعب برقم العضوية.
           </p>
           <Link href="/player" className="hud-btn w-full justify-center">
             <UserCheck className="h-4 w-4" />
@@ -523,9 +523,9 @@ export default function HomePage() {
           </Link>
         </Panel>
 
-        <Panel title="مركز الإدارة والاختبارات" aside={<Chip tone="wait">CONTROL CENTER</Chip>}>
+        <Panel title="مركز الإدارة والأخبار" aside={<Chip tone="wait">CONTROL CENTER</Chip>}>
           <p className="hud-dim mb-4 text-sm leading-relaxed">
-            متابعة إحصاءات اللاعبين والاختبارات والمعرض وحالة الواجهات والتنبيهات من لوحة الإدارة.
+            نشر أخبار وإعلانات الأكاديمية، ومتابعة إحصاءات اللاعبين والاختبارات والمعرض من لوحة الإدارة.
           </p>
           <div className="flex gap-2">
             <Link href="/admin" className="hud-btn flex-1 justify-center">
