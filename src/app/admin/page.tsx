@@ -78,6 +78,7 @@ const EMPTY: AdminStats = {
   health: [],
 };
 
+
 function readCoaches(): CoachItem[] {
   if (typeof window === "undefined") return SAMPLE_COACHES;
   try {
@@ -154,6 +155,85 @@ function writeDeletedPlayerKeys(keys: string[]) {
 }
 
 function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
+
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveTitle, setLiveTitle] = useState("");
+  const [liveTeams, setLiveTeams] = useState("");
+  const [liveScore, setLiveScore] = useState("0 - 0");
+  const [liveStatusLabel, setLiveStatusLabel] = useState("مباشر");
+  const [liveStreamUrl, setLiveStreamUrl] = useState("");
+  const [liveNotes, setLiveNotes] = useState("");
+  const [liveSaving, setLiveSaving] = useState(false);
+  const [liveFeedback, setLiveFeedback] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/live", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const cur = d?.live ?? d?.data;
+        if (alive && cur && typeof cur === "object") {
+          setLiveActive(Boolean(cur.active));
+          setLiveTitle(String(cur.title ?? ""));
+          setLiveTeams(String(cur.teams ?? ""));
+          setLiveScore(String(cur.score ?? "0 - 0"));
+          setLiveStatusLabel(String(cur.statusLabel ?? "مباشر"));
+          setLiveStreamUrl(String(cur.streamUrl ?? ""));
+          setLiveNotes(String(cur.notes ?? ""));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function saveLiveMatch(nextActive: boolean, actionMode: "start" | "score" | "stop" = "start") {
+    setLiveSaving(true);
+    setLiveFeedback("");
+    try {
+      const res = await fetch("/api/live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: actionMode,
+          active: nextActive,
+          title: liveTitle.trim() || "مباراة الأكاديمية المباشرة",
+          teams: liveTeams.trim(),
+          score: liveScore.trim() || "0 - 0",
+          statusLabel: liveStatusLabel.trim() || "مباشر",
+          streamUrl: liveStreamUrl.trim(),
+          notes: liveNotes.trim(),
+        }),
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.ok === false) {
+        setLiveFeedback(json?.error || "تعذر حفظ حالة اللايف");
+        return;
+      }
+      const updated = json?.live ?? json?.data;
+      if (updated) {
+        setLiveActive(Boolean(updated.active));
+        if (typeof updated.score === "string") setLiveScore(updated.score);
+        if (typeof updated.statusLabel === "string") setLiveStatusLabel(updated.statusLabel);
+      } else {
+        setLiveActive(nextActive);
+      }
+      setLiveFeedback(
+        actionMode === "stop" || !nextActive
+          ? "تم إيقاف البث المباشر للزوار."
+          : actionMode === "score"
+            ? "تم تحديث النتيجة وحالة الماتش فوراً."
+            : "تم فتح وتحديث البث المباشر للزوار بنجاح."
+      );
+    } catch {
+      setLiveFeedback("حدث خطأ أثناء الاتصال بخادم اللايف");
+    } finally {
+      setLiveSaving(false);
+    }
+  }
+
   const stats = useLive(loadAdminStats, EMPTY, 30000);
   const players = useLive(loadPlayers, [] as Player[], 60000);
 
@@ -548,7 +628,116 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
       </div>
 
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
-        <Panel
+        
+      <Panel
+        title="إدارة البث المباشر للماتشات (LIVE)"
+        aside={
+          <Chip tone={liveActive ? "bad" : "wait"} live={liveActive}>
+            {liveActive ? "البث مفتوح للزوار" : "البث متوقف"}
+          </Chip>
+        }
+        className="mb-5 border-red-500/35"
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">عنوان الماتش</label>
+            <input
+              className="hud-input"
+              value={liveTitle}
+              onChange={(e) => setLiveTitle(e.target.value)}
+              placeholder="مثال: مباراة ودية تحت 16"
+            />
+          </div>
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">الفرق المتنافسة</label>
+            <input
+              className="hud-input"
+              value={liveTeams}
+              onChange={(e) => setLiveTeams(e.target.value)}
+              placeholder="مثال: أكاديمية المدينة × أحد"
+            />
+          </div>
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">النتيجة الحالية</label>
+            <input
+              className="hud-input hud-num"
+              value={liveScore}
+              onChange={(e) => setLiveScore(e.target.value)}
+              placeholder="0 - 0"
+            />
+          </div>
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">حالة الشوط / الوقت</label>
+            <input
+              className="hud-input"
+              value={liveStatusLabel}
+              onChange={(e) => setLiveStatusLabel(e.target.value)}
+              placeholder="مباشر / الشوط الأول"
+            />
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">رابط البث المباشر (YouTube / فيديو مباشر / رابط خارجي)</label>
+            <input
+              className="hud-input"
+              dir="ltr"
+              value={liveStreamUrl}
+              onChange={(e) => setLiveStreamUrl(e.target.value)}
+              placeholder="https://..."
+            />
+          </div>
+          <div className="grid gap-1">
+            <label className="hud-dim text-xs">ملاحظات أو تنويهات للجمهور</label>
+            <input
+              className="hud-input"
+              value={liveNotes}
+              onChange={(e) => setLiveNotes(e.target.value)}
+              placeholder="مثال: انطلاق صافرة الشوط الثاني"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            className="hud-btn"
+            data-solid=""
+            disabled={liveSaving}
+            onClick={() => saveLiveMatch(true, "start")}
+          >
+            <span>{liveActive ? "تحديث إعدادات اللايف" : "فتح اللايف الآن"}</span>
+          </button>
+
+          <button
+            type="button"
+            className="hud-btn"
+            disabled={liveSaving}
+            onClick={() => saveLiveMatch(true, "score")}
+          >
+            <span>تحديث النتيجة فقط</span>
+          </button>
+
+          {liveActive && (
+            <button
+              type="button"
+              className="hud-btn border-red-500/50 text-red-300"
+              disabled={liveSaving}
+              onClick={() => saveLiveMatch(false, "stop")}
+            >
+              <span>إيقاف اللايف</span>
+            </button>
+          )}
+
+          {liveFeedback && (
+            <span className="text-xs font-semibold text-emerald-300">{liveFeedback}</span>
+          )}
+        </div>
+      </Panel>
+
+
+      <Panel
           title="قائمة المدربين"
           aside={
             <Chip tone="sig">
@@ -1080,6 +1269,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     </>
   );
 }
+
 
 export default function AdminPage() {
   const [authorized, setAuthorized] = useState(false);

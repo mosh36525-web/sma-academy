@@ -21,6 +21,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { AcademyEmblem, Chip, PageHead, Panel, Stat, useLive } from "@/components/hud";
+import { LiveMatchHub } from "@/components/live-match-hub";
 
 export interface AnnouncementItem {
   id: string;
@@ -272,6 +273,8 @@ export default function HomePage() {
           </div>
         }
       />
+
+      <LiveMatchHub />
 
       <div className="grid gap-5 lg:grid-cols-[1.25fr_0.95fr]">
         <Panel className="border-red-500/35">
