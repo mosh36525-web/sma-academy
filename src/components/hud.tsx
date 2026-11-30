@@ -30,7 +30,15 @@ export function useLive<T>(loader: () => Promise<T>, initial: T, ms = 20000) {
           setError("");
         }
       } catch (e) {
-        if (alive) setError(e instanceof Error ? e.message : "خطأ غير معروف");
+        if (alive) {
+          const msg =
+            e instanceof Error && e.name === "AbortError"
+              ? "انتهت مهلة تحميل البيانات، حاول التحديث"
+              : e instanceof Error
+                ? e.message
+                : "تعذر تحميل البيانات";
+          setError(msg);
+        }
       } finally {
         if (alive) setLoading(false);
       }

@@ -113,10 +113,25 @@ export function normPlayer(v: unknown, i: number): Player {
   };
 }
 
+async function fetchJsonTimeout(path: string, init: RequestInit = {}, ms = 9000): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const r = await fetch(path, { ...init, signal: controller.signal, cache: "no-store" });
+    if (!r.ok) throw new Error(`${path} (${r.status})`);
+    return await r.json();
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`انتهت مهلة الاتصال بـ ${path}`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function getJSON(path: string): Promise<unknown> {
-  const r = await fetch(path, { cache: "no-store" });
-  if (!r.ok) throw new Error(`${path} (${r.status})`);
-  return r.json();
+  return fetchJsonTimeout(path, {}, 9000);
 }
 
 export async function loadCallups(): Promise<Callup[]> {
@@ -176,28 +191,37 @@ export function callupMessage(c: Callup): string {
 }
 
 export async function respondToCallup(callupId: string, code: string, status: RStatus): Promise<void> {
-  const r = await fetch("/api/callups", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "respond", id: callupId, callupId, code, access_code: code, playerCode: code, status }),
-  });
-  if (!r.ok) throw new Error(`respond ${r.status}`);
+  await fetchJsonTimeout(
+    "/api/callups",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "respond", id: callupId, callupId, code, access_code: code, playerCode: code, status }),
+    },
+    10000
+  );
 }
 
 export async function finishCallup(callupId: string): Promise<void> {
-  const r = await fetch("/api/callups", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "finish", id: callupId, callupId }),
-  });
-  if (!r.ok) throw new Error(`finish ${r.status}`);
+  await fetchJsonTimeout(
+    "/api/callups",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "finish", id: callupId, callupId }),
+    },
+    10000
+  );
 }
 
 export async function sendNtfy(p: { title: string; message: string; click?: string }): Promise<void> {
-  const r = await fetch("/api/ntfy", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: p.title, message: p.message, click: p.click ?? SITE_URL, url: p.click ?? SITE_URL }),
-  });
-  if (!r.ok) throw new Error(`ntfy ${r.status}`);
+  await fetchJsonTimeout(
+    "/api/ntfy",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: p.title, message: p.message, click: p.click ?? SITE_URL, url: p.click ?? SITE_URL }),
+    },
+    10000
+  );
 }
