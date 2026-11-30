@@ -10,56 +10,74 @@ function sanitizeTopic(raw: unknown): string {
   return cleaned || process.env.NTFY_DEFAULT_TOPIC || "sma-test-2006";
 }
 
+async function fetchWithTimeout(url: string, init: RequestInit, ms = 6000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal, cache: "no-store" });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const topic = sanitizeTopic(body.topic);
-    const rawTitle = String(body.title || "Almadinah Academy Callup").trim();
-    const safeTitle = rawTitle.replace(/[^\x20-\x7E]/g, "").replace(/\s*-\s*$/, "").trim() || "Almadinah Academy Callup";
+    const rawTitle = String(body.title || "SMA Academy Callup").trim();
+    const asciiTitle =
+      rawTitle.replace(/[^\x20-\x7E]/g, "").replace(/\s*[-|:]\s*$/, "").trim() ||
+      "Almadinah Academy";
     const message = String(body.message || body.body || "").trim();
-    const url = String(body.url || "/player").trim();
-    const actionLabel = String(body.actionLabel || "فتح بطاقة اللاعب").trim();
-    const priority = String(body.priority || "urgent").trim();
+    const url = String(body.url || body.click || "").trim();
+    const priority = String(body.priority || "high").trim();
 
-    if (!message) {
-      return NextResponse.json({ ok: false, error: "نص الرسالة مطلوب" }, { status: 400 });
+    if (!message && !rawTitle) {
+      return NextResponse.json({ ok: false, error: "محتوى التنبيه مطلوب" }, { status: 400 });
     }
 
-    const fullText = url ? `${message}\nبطاقة اللاعب وتأكيد الحضور: ${url}` : message;
-    const utf8Bytes = new TextEncoder().encode(fullText);
+    const composedBody = [rawTitle, message, url ? `الرابط: ${url}` : ""]
+      .filter(Boolean)
+      .join("\n");
+    const utf8Bytes = new TextEncoder().encode(composedBody);
 
     const headers: Record<string, string> = {
       "Content-Type": "text/plain; charset=utf-8",
-      "Title": safeTitle,
+      "Title": asciiTitle,
       "Priority": priority,
-      "Tags": "soccer,rotating_light",
+      "Tags": "soccer,bell",
     };
 
     if (url.startsWith("http://") || url.startsWith("https://")) {
       headers["Click"] = url;
-      const cleanLabel = actionLabel.replace(/[;,|]/g, " ").trim() || "Open Player Card";
-      const safeUrl = url.replace(/[;,|]/g, "");
-      headers["Actions"] = `view, ${cleanLabel}, ${safeUrl}, clear=true`;
     }
 
-    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-      method: "POST",
-      headers,
-      body: utf8Bytes,
-      cache: "no-store",
-    });
+    const res = await fetchWithTimeout(
+      `https://ntfy.sh/${encodeURIComponent(topic)}`,
+      {
+        method: "POST",
+        headers,
+        body: utf8Bytes,
+      },
+      6000
+    );
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
       return NextResponse.json(
-        { ok: false, error: `فشل إرسال ntfy (${res.status})`, details: errText.slice(0, 200) },
+        { ok: false, topic, error: `فشل إرسال ntfy (${res.status})`, details: errText.slice(0, 200) },
         { status: 502 }
       );
     }
 
     return NextResponse.json({ ok: true, topic, delivered: true });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "خطأ غير متوقع في إرسال ntfy";
+    const msg =
+      err instanceof Error && err.name === "AbortError"
+        ? "انتهت مهلة الاتصال بخادم ntfy"
+        : err instanceof Error
+          ? err.message
+          : "خطأ غير متوقع في إرسال ntfy";
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }

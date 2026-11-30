@@ -39,36 +39,33 @@ function writeLocalCallups(items: CallupRecord[]) {
   } catch {}
 }
 
-async function dispatchCallupNtfy(title: string, message: string): Promise<boolean> {
+async function dispatchCallupNtfy(
+  title: string,
+  message: string,
+  topicOverride?: string
+): Promise<{ ok: boolean; topic: string }> {
   const topic =
+    (topicOverride || "").trim() ||
     (typeof window !== "undefined" &&
       (window.localStorage.getItem("sma_ntfy_topic") ||
         window.localStorage.getItem("ntfy_topic") ||
         "")) ||
-    "sma-academy-callups";
+    "sma-test-2006";
 
   try {
     const res = await fetch("/api/ntfy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ topic, title, message }),
+      cache: "no-store",
     });
-    if (res.ok) return true;
+    if (res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return { ok: true, topic: String(data?.topic || topic) };
+    }
   } catch {}
 
-  try {
-    const directRes = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
-      method: "POST",
-      headers: {
-        "Title": encodeURIComponent(title),
-        "Priority": "high",
-      },
-      body: message,
-    });
-    return directRes.ok;
-  } catch {
-    return false;
-  }
+  return { ok: false, topic };
 }
 
 export function CallupsStudio({ compact = false }: { compact?: boolean }) {
@@ -82,6 +79,14 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
   const [location, setLocation] = useState("المدينة المنورة • حي الروابي");
   const [notes, setNotes] = useState("");
   const [notifyPush, setNotifyPush] = useState(true);
+  const [ntfyTopic, setNtfyTopic] = useState<string>(() => {
+    if (typeof window === "undefined") return "sma-test-2006";
+    try {
+      return window.localStorage.getItem("sma_ntfy_topic") || window.localStorage.getItem("ntfy_topic") || "sma-test-2006";
+    } catch {
+      return "sma-test-2006";
+    }
+  });
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [filterQuery, setFilterQuery] = useState("");
@@ -197,6 +202,9 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
     writeLocalCallups(updated);
 
     let ntfySent = false;
+    const fallbackTopic = (ntfyTopic || "sma-test-2006").trim() || "sma-test-2006";
+    let ntfyRes: { ok: boolean; topic: string } = { ok: false, topic: fallbackTopic };
+
     if (notifyPush) {
       const ntfyTitle = `استدعاء جديد: ${record.playerName}`;
       const ntfyBody = `${record.callupType}${record.playerCode ? ` (${record.playerCode})` : ""} | الموعد: ${record.dateTime} | الموقع: ${record.location}${record.notes ? ` | ملاحظات: ${record.notes}` : ""}`;
@@ -204,8 +212,8 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
         await sendNtfy({ title: ntfyTitle, message: ntfyBody });
         ntfySent = true;
       } catch {}
-      const directOk = await dispatchCallupNtfy(ntfyTitle, ntfyBody);
-      ntfySent = ntfySent || directOk;
+      ntfyRes = await dispatchCallupNtfy(ntfyTitle, ntfyBody, ntfyTopic);
+      ntfySent = ntfySent || ntfyRes.ok;
     }
 
     setPlayerName("");
@@ -217,9 +225,7 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
     setFeedback({
       ok: true,
       text: notifyPush
-        ? ntfySent
-          ? "تم إرسال الاستدعاء وإرسال التنبيه إلى ntfy بنجاح."
-          : "تم حفظ الاستدعاء، وتأكد من ضبط اسم قناة ntfy لاستقبال الإشعار."
+        ? ntfySent ? `تم إرسال الاستدعاء وإرسال التنبيه إلى ntfy على قناة (${ntfyRes.topic}) بنجاح.` : `تم حفظ الاستدعاء، وتعذر تأكيد وصول ntfy على قناة (${ntfyRes.topic}).`
         : "تم إرسال الاستدعاء وإضافته إلى قائمة الاستدعاءات بنجاح.",
     });
   }
@@ -397,6 +403,24 @@ export function CallupsStudio({ compact = false }: { compact?: boolean }) {
               <BellRing className="h-3.5 w-3.5 text-red-400" />
               <span>إرسال تنبيه فوري</span>
             </label>
+
+            <div className="flex items-center gap-1.5">
+              <span className="hud-dim text-xs">قناة ntfy:</span>
+              <input
+                id="callup-ntfy-topic"
+                className="hud-input hud-num h-8 w-40 px-2.5 text-xs"
+                value={ntfyTopic}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNtfyTopic(val);
+                  try {
+                    window.localStorage.setItem("sma_ntfy_topic", val.trim() || "sma-test-2006");
+                  } catch {}
+                }}
+                placeholder="sma-test-2006"
+                aria-label="اسم قناة ntfy"
+              />
+            </div>
           </div>
 
           {feedback && (
