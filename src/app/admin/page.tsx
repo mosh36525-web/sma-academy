@@ -699,6 +699,70 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           </div>
         </div>
 
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="hud-dim text-xs ml-1">تحديث سريع للحالة:</span>
+          <button
+            type="button"
+            className="hud-btn h-7 px-2.5 text-xs"
+            disabled={liveSaving}
+            onClick={() => {
+              setLiveStatusLabel("الشوط الأول");
+              setLiveNotes("انطلاق صافرة الشوط الأول");
+              saveLiveMatch(true, "score");
+            }}
+          >
+            <span>الشوط الأول</span>
+          </button>
+          <button
+            type="button"
+            className="hud-btn h-7 px-2.5 text-xs"
+            disabled={liveSaving}
+            onClick={() => {
+              setLiveStatusLabel("استراحة بين الشوطين");
+              setLiveNotes("استراحة بين الشوطين — مراجعة التعليمات الفنية");
+              saveLiveMatch(true, "score");
+            }}
+          >
+            <span>استراحة بين الشوطين</span>
+          </button>
+          <button
+            type="button"
+            className="hud-btn h-7 px-2.5 text-xs"
+            disabled={liveSaving}
+            onClick={() => {
+              setLiveStatusLabel("الشوط الثاني");
+              setLiveNotes("انطلاق صافرة الشوط الثاني");
+              saveLiveMatch(true, "score");
+            }}
+          >
+            <span>الشوط الثاني</span>
+          </button>
+          <button
+            type="button"
+            className="hud-btn h-7 px-2.5 text-xs"
+            disabled={liveSaving}
+            onClick={() => {
+              setLiveNotes("⚽ هدف! تم تسجيل هدف وتحديث النتيجة");
+              saveLiveMatch(true, "score");
+            }}
+          >
+            <span>تنويه هدف</span>
+          </button>
+          <button
+            type="button"
+            className="hud-btn h-7 px-2.5 text-xs"
+            disabled={liveSaving}
+            onClick={() => {
+              setLiveStatusLabel("انتهت المباراة");
+              setLiveNotes("صافرة النهاية — النتيجة النهائية للمباراة");
+              saveLiveMatch(true, "score");
+            }}
+          >
+            <span>نهاية الماتش</span>
+          </button>
+        </div>
+
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <button
             type="button"

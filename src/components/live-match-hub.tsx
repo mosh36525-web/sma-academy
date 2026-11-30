@@ -235,11 +235,11 @@ export function LiveMatchHub({ compact = false }: { compact?: boolean }) {
           <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 p-6 text-center text-zinc-400">
             <VideoOff className="h-7 w-7 text-red-400/80" />
             <p className="text-sm font-medium text-zinc-200">
-              البث المباشر مفعّل الآن، وبانتظار إضافة رابط المشغل من لوحة الإدارة.
+              متابعة حية لأحداث الماتش، النتيجة، الأهداف، والاستراحات من لوحة الإدارة.
             </p>
             <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
               <Tv className="h-3.5 w-3.5" />
-              <span>تظهر النتيجة وحالة الماتش هنا بشكل لحظي</span>
+              <span>يتم تحديث النتيجة وحالة الشوط والتنويهات تلقائياً لحظة بلحظة</span>
             </span>
           </div>
         )}
