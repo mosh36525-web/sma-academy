@@ -66,22 +66,38 @@ export function StatusChip({ status }: { status: RStatus }) {
 }
 
 export function AcademyEmblem({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const dims =
-    size === "lg"
-      ? "h-24 w-24 rounded-3xl text-3xl"
-      : size === "sm"
-      ? "h-9 w-9 rounded-xl text-xs"
-      : "h-11 w-11 rounded-xl text-sm";
+  const [imgError, setImgError] = useState(false);
 
-  return (
-    <div
-      className={`relative grid place-items-center border border-red-500/50 bg-gradient-to-br from-red-600/30 via-zinc-900 to-black font-bold text-white shadow-[0_0_28px_-6px_rgba(220,38,38,0.65)] ${dims}`}
-      aria-hidden
-    >
-      <span className="hud-num tracking-wider text-red-400">AA</span>
-      <span className="absolute -bottom-1 -end-1 grid h-5 w-5 place-items-center rounded-full border border-red-400/50 bg-red-600 text-[10px] font-bold text-white">
-        ⚽
+  const dims =
+    size === "sm"
+      ? "h-8 w-8"
+      : size === "lg"
+        ? "h-20 w-20 sm:h-24 sm:w-24"
+        : "h-12 w-12";
+
+  if (!imgError) {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center overflow-visible select-none ${dims}`}
+        aria-label="شعار أكاديمية المدينة الرياضية"
+      >
+        <img
+          src="/logo.png"
+          alt="أكاديمية المدينة الرياضية"
+          onError={() => setImgError(true)}
+          className="h-full w-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+          loading="eager"
+          decoding="async"
+        />
       </span>
+    );
+  }
+
+  const box =
+    size === "sm" ? "h-8 w-8 text-xs" : size === "lg" ? "h-14 w-14 text-xl" : "h-10 w-10 text-sm";
+  return (
+    <div className={`hud-logo ${box}`} aria-hidden="true">
+      <span className="hud-num tracking-wider text-red-400">AA</span>
     </div>
   );
 }
