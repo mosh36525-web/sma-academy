@@ -34,6 +34,10 @@ const list = (data: unknown, keys: string[]): unknown[] => {
   return [];
 };
 
+export function normalizeCode(v: unknown): string {
+  return String(v ?? "").trim().toUpperCase();
+}
+
 export function normStatus(v: unknown): RStatus {
   const s = String(v ?? "").trim().toLowerCase();
   if (["confirmed", "confirm", "yes", "accepted", "present", "مؤكد", "حاضر", "تأكيد"].includes(s)) return "confirmed";
@@ -71,7 +75,17 @@ function parseResponses(raw: unknown): Resp[] {
 
 export function normCallup(v: unknown, i: number): Callup {
   const o = asObj(v);
-  const responses = parseResponses(o.responses ?? o.players ?? o.attendance ?? o.invited ?? o.members);
+  const rawResponses = parseResponses(o.responses ?? o.players ?? o.attendance ?? o.invited ?? o.members);
+  const dedupMap = new Map<string, Resp>();
+  for (const r of rawResponses) {
+    const key = normalizeCode(r.code || r.name) || `idx_${dedupMap.size}`;
+    dedupMap.set(key, {
+      ...r,
+      code: normalizeCode(r.code) || r.code,
+      status: normStatus(r.status),
+    });
+  }
+  const responses = Array.from(dedupMap.values());
   const num = (k: string) => (typeof o[k] === "number" ? (o[k] as number) : 0);
   const counts: Counts = responses.length
     ? {
@@ -191,12 +205,21 @@ export function callupMessage(c: Callup): string {
 }
 
 export async function respondToCallup(callupId: string, code: string, status: RStatus): Promise<void> {
+  const cleanCode = normalizeCode(code);
   await fetchJsonTimeout(
     "/api/callups",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "respond", id: callupId, callupId, code, access_code: code, playerCode: code, status }),
+      body: JSON.stringify({
+        action: "respond",
+        id: callupId,
+        callupId,
+        code: cleanCode,
+        access_code: cleanCode,
+        playerCode: cleanCode,
+        status,
+      }),
     },
     10000
   );
