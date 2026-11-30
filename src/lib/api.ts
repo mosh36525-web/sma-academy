@@ -172,11 +172,15 @@ export async function loadAdminStats(): Promise<AdminStats> {
     : null;
   const safe = await Promise.all(
     SAFE_PATHS.map(async (path) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 6000);
       try {
-        const r = await fetch(path, { method: "OPTIONS" });
+        const r = await fetch(path, { method: "OPTIONS", signal: controller.signal, cache: "no-store" });
         return { path, ok: r.status !== 404 && r.status < 500 };
       } catch {
         return { path, ok: false };
+      } finally {
+        clearTimeout(timer);
       }
     })
   );
