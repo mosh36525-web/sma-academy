@@ -37,6 +37,72 @@ async function notifyCoachResponse(params: {
   }
 }
 
+
+async function notifyCallupRecipients(params: {
+  matchTitle: string;
+  matchDate: string;
+  location: string;
+  notes: string;
+  playerIds: unknown[];
+}) {
+  try {
+    const playersRes = await pool.query("SELECT id, name, access_code FROM players");
+    const allPlayers = Array.isArray(playersRes.rows) ? playersRes.rows : [];
+    const targetIds = (Array.isArray(params.playerIds) ? params.playerIds : [])
+      .map((v) => String(v).trim())
+      .filter(Boolean);
+
+    const recipients =
+      targetIds.length > 0
+        ? allPlayers.filter((pl) => targetIds.includes(String(pl.id).trim()))
+        : allPlayers;
+
+    const topics = Array.from(
+      new Set(
+        recipients
+          .map((pl) => sanitizeTopic(pl.access_code))
+          .filter(Boolean)
+      )
+    );
+
+    if (topics.length === 0) return;
+
+    const isTargeted = targetIds.length > 0;
+    const heading = isTargeted
+      ? `استدعاء خاص: ${params.matchTitle}`
+      : `إعلان واستدعاء عام: ${params.matchTitle}`;
+
+    const bodyText = [
+      heading,
+      params.matchDate ? `الموعد: ${params.matchDate}` : "",
+      params.location ? `المكان: ${params.location}` : "",
+      params.notes ? `التفاصيل: ${params.notes}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const encoded = new TextEncoder().encode(bodyText);
+
+    await Promise.allSettled(
+      topics.map((topic) =>
+        fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Title": isTargeted ? "SMA Academy - Player Callup" : "SMA Academy - Announcement",
+            "Priority": "high",
+            "Tags": "soccer,bell",
+          },
+          body: encoded,
+          cache: "no-store",
+        })
+      )
+    );
+  } catch {
+    // تجاهل أي خطأ خارجي حتى لا يعطل حفظ الاستدعاء
+  }
+}
+
 export async function GET() {
   try {
     await initDatabase();
@@ -163,6 +229,14 @@ export async function POST(req: Request) {
        RETURNING *`,
       [id, matchTitle, matchDate, location, notes, JSON.stringify(playerIds), JSON.stringify(responses)]
     );
+
+    await notifyCallupRecipients({
+      matchTitle,
+      matchDate,
+      location,
+      notes,
+      playerIds,
+    });
 
     return NextResponse.json({ ok: true, callup: rows[0] });
   } catch (err: any) {

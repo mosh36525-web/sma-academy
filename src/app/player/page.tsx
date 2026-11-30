@@ -88,6 +88,7 @@ function PlayerView() {
   const [acceptedCallup, setAcceptedCallup] = useState<Callup | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [msg, setMsg] = useState("");
+  const [testNoteStatus, setTestNoteStatus] = useState("");
   const players = useLive(loadPlayers, [] as Player[], 60000);
   const callups = useLive(loadCallups, [] as Callup[], 5000);
 
@@ -161,6 +162,31 @@ function PlayerView() {
   const latestStatus: RStatus | null = acceptedCallup
     ? "confirmed"
     : Object.values(answeredIds).at(-1) ?? null;
+
+
+  async function sendTestNotification(targetCode: string) {
+    setTestNoteStatus("جارٍ إرسال إشعار تجريبي...");
+    try {
+      const res = await fetch("/api/ntfy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: targetCode.toLowerCase(),
+          title: "SMA Academy Test",
+          message: `اختبار إشعارات اللاعب (${targetCode}) — القناة جاهزة لاستقبال الاستدعاءات والتقييمات`,
+          url: typeof window !== "undefined" ? `${window.location.origin}/player?code=${encodeURIComponent(targetCode)}` : "",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok) {
+        setTestNoteStatus(data?.error || "تعذر إرسال الإشعار التجريبي.");
+        return;
+      }
+      setTestNoteStatus(`تم الإرسال إلى قناة ${targetCode} — تأكد من اشتراكك بنفس الكود في تطبيق ntfy.`);
+    } catch {
+      setTestNoteStatus("تعذر الاتصال بخدمة الإشعارات.");
+    }
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -329,6 +355,65 @@ function PlayerView() {
               ) : (
                 <Chip>لا يوجد استدعاء نشط</Chip>
               )}
+            </div>
+          </Panel>
+
+
+          <Panel
+            title="إشعارات التطبيق (ntfy) بنفس كودك"
+            aside={<Chip tone="sig">TOPIC: {player.code}</Chip>}
+          >
+            <p className="hud-dim text-sm leading-relaxed">
+              افتح تطبيق <span className="hud-num font-bold text-white">ntfy</span> واشترك في قناة بنفس كودك بالظبط:{" "}
+              <span className="hud-num font-bold text-red-400">{player.code}</span>. أي استدعاء أو إعلان أو تقييم جديد هيوصلك فوراً على جهازك.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="hud-btn h-8 px-3 text-xs"
+                onClick={() => sendTestNotification(player.code)}
+              >
+                <span>اختبار وصول الإشعار على كودي</span>
+              </button>
+              {testNoteStatus && (
+                <span className="hud-dim text-xs" role="status">
+                  {testNoteStatus}
+                </span>
+              )}
+            </div>
+          </Panel>
+
+          <Panel
+            title="تقييم المدرب وسبب التقييم"
+            aside={<Chip tone="ok">EVALUATION</Chip>}
+          >
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+                <div className="hud-dim text-xs">فني</div>
+                <div className="hud-num mt-1 text-lg font-bold text-white">
+                  {Number((player as unknown as Record<string, unknown>).technical_rating ?? (player as unknown as Record<string, unknown>).technicalRating ?? 0)}/10
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+                <div className="hud-dim text-xs">بدني</div>
+                <div className="hud-num mt-1 text-lg font-bold text-white">
+                  {Number((player as unknown as Record<string, unknown>).physical_rating ?? (player as unknown as Record<string, unknown>).physicalRating ?? 0)}/10
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+                <div className="hud-dim text-xs">انضباط</div>
+                <div className="hud-num mt-1 text-lg font-bold text-white">
+                  {Number((player as unknown as Record<string, unknown>).discipline_rating ?? (player as unknown as Record<string, unknown>).disciplineRating ?? 0)}/10
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-white/10 bg-black/35 p-3">
+              <div className="hud-dim text-xs font-semibold">سبب التقييم وملاحظات المدرب</div>
+              <p className="mt-1 text-sm leading-relaxed text-white">
+                {String((player as unknown as Record<string, unknown>).coach_notes ?? (player as unknown as Record<string, unknown>).coachNotes ?? "").trim() ||
+                  "لا يوجد سبب تقييم مسجل بعد — سيظهر هنا فور إضافة المدرب للتقييم بعد التمرين."}
+              </p>
             </div>
           </Panel>
 

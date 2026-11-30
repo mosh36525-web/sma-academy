@@ -11,6 +11,56 @@ export async function GET() {
   }
 }
 
+
+function toPlayerTopic(rawCode: unknown): string {
+  return String(rawCode || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+async function notifyPlayerEvaluation(req: Request, playerRow: Record<string, unknown>) {
+  try {
+    const topic = toPlayerTopic(playerRow.access_code);
+    if (!topic) return;
+
+    const coachNotes = String(playerRow.coach_notes || "").trim();
+    const tech = Number(playerRow.technical_rating ?? 0);
+    const phys = Number(playerRow.physical_rating ?? 0);
+    const disc = Number(playerRow.discipline_rating ?? 0);
+
+    if (!coachNotes && !tech && !phys && !disc) return;
+
+    const origin = new URL(req.url).origin;
+    const rawCode = encodeURIComponent(String(playerRow.access_code || "").trim());
+    const playerLink = `${origin}/player?code=${rawCode}`;
+
+    const lines = [
+      `تقييم جديد للاعب: ${String(playerRow.name || "")}`,
+      `فني: ${tech}/10 | بدني: ${phys}/10 | انضباط: ${disc}/10`,
+      coachNotes ? `سبب التقييم: ${coachNotes}` : "",
+      `افتح تقييمك الكامل: ${playerLink}`,
+    ].filter(Boolean);
+
+    await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Title": "SMA Academy - Training Evaluation",
+        "Priority": "high",
+        "Tags": "soccer,star",
+        "Click": playerLink,
+      },
+      body: new TextEncoder().encode(lines.join("\n")),
+      cache: "no-store",
+    });
+  } catch {
+    // تجاهل أي خطأ خارجي حتى لا يعطل حفظ بيانات اللاعب
+  }
+}
+
 export async function POST(req: Request) {
   try {
     await initDatabase();
@@ -61,6 +111,7 @@ export async function POST(req: Request) {
       ]
     );
 
+    await notifyPlayerEvaluation(req, rows[0] as Record<string, unknown>);
     return NextResponse.json({ ok: true, player: rows[0] });
   } catch (err: any) {
     return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
