@@ -243,6 +243,8 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
   const [newPlayerPos, setNewPlayerPos] = useState("وسط");
   const [newPlayerCode, setNewPlayerCode] = useState("");
   const [playerMsg, setPlayerMsg] = useState("");
+  const [bulkPlayersText, setBulkPlayersText] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
@@ -373,6 +375,117 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
     setNewPlayerName("");
     setNewPlayerCode("");
     setPlayerMsg(`تمت إضافة اللاعب: ${name}`);
+  }
+
+            <div className="mt-4 rounded-2xl border border-white/10 bg-black/35 p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">إضافة جماعية سريعة + تصدير الأكواد</span>
+                <button
+                  type="button"
+                  className="hud-btn h-7 px-2.5 text-xs"
+                  onClick={exportPlayersCsv}
+                >
+                  <span>تصدير CSV</span>
+                </button>
+              </div>
+              <textarea
+                className="hud-input min-h-[84px] text-xs leading-relaxed"
+                value={bulkPlayersText}
+                onChange={(e) => setBulkPlayersText(e.target.value)}
+                placeholder={"مثال (كل لاعب في سطر):\nأحمد حسن - رقم 7 - 15 سنة - جناح\nكريم محمود - رقم 10 - 16 سنة - وسط"}
+              />
+              <button
+                type="button"
+                className="hud-btn mt-2 h-8 px-3 text-xs"
+                data-solid=""
+                disabled={bulkBusy}
+                onClick={handleBulkAddPlayers}
+              >
+                <span>{bulkBusy ? "جارٍ الإضافة..." : "إضافة القائمة وتوليد الأكواد"}</span>
+              </button>
+            </div>
+
+
+
+  function exportPlayersCsv() {
+    const rows = visiblePlayers.map((pl) => {
+      const link = pl.code ? playerLink(pl.code) : "";
+      return [pl.name || "", pl.code || "", pl.position || "", link];
+    });
+    const header = ["الاسم", "كود اللاعب", "المركز / البيانات", "رابط بوابة اللاعب"];
+    const csvLines = [header, ...rows]
+      .map((cols) =>
+        cols
+          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + csvLines], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sma-players-codes.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setPlayerMsg(`تم تصدير ${visiblePlayers.length} لاعب بصيغة CSV.`);
+  }
+
+  async function handleBulkAddPlayers() {
+    const lines = bulkPlayersText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) {
+      setPlayerMsg("الصق أسماء اللاعبين أولاً (لاعب واحد في كل سطر).");
+      return;
+    }
+
+    setBulkBusy(true);
+    const createdList: Player[] = [];
+    const usedCodes = new Set(visiblePlayers.map((pl) => String(pl.code || "").toUpperCase()));
+
+    for (let i = 0; i < lines.length; i++) {
+      const parts = lines[i].split(/[|،,-]+/).map((s) => s.trim()).filter(Boolean);
+      const name = parts[0] || "";
+      if (!name) continue;
+      const meta = parts.slice(1).join(" • ");
+      const position = meta || "لاعب";
+
+      let generatedCode = "";
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const candidate = `SMA-${Math.floor(1000 + Math.random() * 9000)}`;
+        if (!usedCodes.has(candidate)) {
+          generatedCode = candidate;
+          usedCodes.add(candidate);
+          break;
+        }
+      }
+      if (!generatedCode) {
+        generatedCode = `SMA-${Date.now().toString().slice(-4)}-${i + 1}`;
+      }
+
+      const id = `pl-${Date.now()}-${i}`;
+      try {
+        await fetch("/api/players", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, name, code: generatedCode, position }),
+        });
+      } catch {}
+
+      createdList.push({ id, name, code: generatedCode, position });
+    }
+
+    if (createdList.length > 0) {
+      const updatedExtras = [...createdList, ...extraPlayers];
+      setExtraPlayers(updatedExtras);
+      writeExtraPlayers(updatedExtras);
+      setBulkPlayersText("");
+      setPlayerMsg(`تمت إضافة ${createdList.length} لاعب وتوليد أكوادهم بنجاح.`);
+    }
+    setBulkBusy(false);
   }
 
   async function handleDeletePlayer(player: Player, idx: number) {
