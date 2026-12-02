@@ -417,6 +417,38 @@ function PlayerView() {
             </div>
           </Panel>
 
+
+          <Panel
+            title="المتوسط العام وحالة الاشتراك"
+            aside={<Chip tone="sig">EVALUATION SUMMARY</Chip>}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                <div className="hud-dim text-xs">المتوسط العام للتقييم</div>
+                <div className="hud-num mt-1 text-2xl font-bold text-white">
+                  {(
+                    (Number((player as unknown as Record<string, unknown>).technical_rating ?? (player as unknown as Record<string, unknown>).technicalRating ?? 0) +
+                      Number((player as unknown as Record<string, unknown>).physical_rating ?? (player as unknown as Record<string, unknown>).physicalRating ?? 0) +
+                      Number((player as unknown as Record<string, unknown>).discipline_rating ?? (player as unknown as Record<string, unknown>).disciplineRating ?? 0)) /
+                    3
+                  ).toFixed(1)}
+                  <span className="text-xs font-normal text-zinc-400"> / 10</span>
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/40 p-3">
+                <div className="hud-dim text-xs">حالة الاشتراك</div>
+                <div className="mt-1 text-base font-bold text-white">
+                  {String((player as unknown as Record<string, unknown>).subscription_status ?? (player as unknown as Record<string, unknown>).subscriptionStatus ?? "نشط")}
+                </div>
+                {String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "").trim() && (
+                  <div className="hud-dim hud-num mt-0.5 text-xs">
+                    حتى: {String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "")}
+                  </div>
+                )}
+              </div>
+            </div>
+          </Panel>
+
           {acceptedCallup && !acceptedCallup.closed && (
             <Panel
               title={`العداد التنازلي للماتش: ${acceptedCallup.title}`}
