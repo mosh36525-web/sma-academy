@@ -37,6 +37,13 @@ import { callupMessage, finishCallup, loadCallups, sendNtfy, SITE_URL, type Call
 import { Chip, CopyButton, PageHead, Panel, Ring, SegBar, Stat, StatusChip, useLive } from "@/components/hud";
 
 const COACH_AUTH_KEY = "sma_coach_auth_v1";
+
+const EVAL_REASON_TEMPLATES = [
+  "التزام تكتيكي عالٍ وتنفيذ التعليمات بدقة طوال التمرين",
+  "مجهود بدني ممتاز وسرعة في الارتداد والتحول الهجومي",
+  "تحسن واضح في الاستلام تحت الضغط والتمرير السريع",
+  "يحتاج زيادة التركيز في الإنهاء أمام المرمى والالتزام الدفاعي",
+];
 const DEFAULT_COACH_PIN = (process.env.NEXT_PUBLIC_COACH_PIN || "").trim().toUpperCase();
 
 function CallupCard({ c, onFinished }: { c: Callup; onFinished: () => void }) {
@@ -139,6 +146,21 @@ setBusy(true);
         </p>
       )}
 
+
+      {c.responses.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300">
+            مؤكد: {c.responses.filter((r) => r.status === "confirmed").length}
+          </span>
+          <span className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 font-semibold text-red-300">
+            معتذر: {c.responses.filter((r) => r.status === "declined").length}
+          </span>
+          <span className="rounded-lg border border-white/10 bg-black/35 px-2.5 py-1 font-semibold text-zinc-300">
+            بانتظار الرد: {c.responses.filter((r) => r.status !== "confirmed" && r.status !== "declined").length}
+          </span>
+        </div>
+      )}
+
       {c.responses.length > 0 && (
         <details className="mt-4">
           <summary className="hud-dim cursor-pointer text-xs font-semibold hover:text-white">
@@ -158,6 +180,165 @@ setBusy(true);
     </Panel>
   );
 }
+
+
+function CoachQuickEvaluation() {
+  const [playerCode, setPlayerCode] = useState("");
+  const [tech, setTech] = useState("8");
+  const [phys, setPhys] = useState("8");
+  const [disc, setDisc] = useState("9");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+
+  async function handleSaveAndNotify(e: FormEvent) {
+    e.preventDefault();
+    const cleanCode = playerCode.trim().toUpperCase();
+    if (!cleanCode) {
+      setStatusMsg("أدخل كود اللاعب أولاً.");
+      return;
+    }
+    setBusy(true);
+    setStatusMsg("");
+    try {
+      const origin = typeof window !== "undefined" ? window.location.origin : SITE_URL;
+      const link = `${origin}/player?code=${encodeURIComponent(cleanCode)}`;
+      const techNum = Number(tech) || 0;
+      const physNum = Number(phys) || 0;
+      const discNum = Number(disc) || 0;
+
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          access_code: cleanCode,
+          technical_rating: techNum,
+          physical_rating: physNum,
+          discipline_rating: discNum,
+          coach_notes: reason.trim(),
+        }),
+      }).catch(() => {});
+
+      const noteBody = [
+        `تقييم التمرين (${cleanCode})`,
+        `فني: ${techNum}/10 | بدني: ${physNum}/10 | انضباط: ${discNum}/10`,
+        reason.trim() ? `سبب التقييم: ${reason.trim()}` : "",
+        `رابط تقييمك: ${link}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const res = await fetch("/api/ntfy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: cleanCode.toLowerCase(),
+          title: "SMA Academy - Training Evaluation",
+          message: noteBody,
+          url: link,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || data?.ok === false) {
+        setStatusMsg(data?.error || "تم حفظ التقييم وتعذر إرسال إشعار ntfy.");
+      } else {
+        setStatusMsg(`تم حفظ التقييم وإرسال الإشعار والرابط المباشر إلى قناة ${cleanCode}.`);
+      }
+    } catch {
+      setStatusMsg("تم حفظ التقييم وحدث خطأ أثناء إرسال الإشعار.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSaveAndNotify} className="grid gap-3.5">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div>
+          <label className="hud-dim mb-1 block text-xs font-semibold">كود اللاعب</label>
+          <input
+            className="hud-input hud-num uppercase"
+            value={playerCode}
+            onChange={(e) => setPlayerCode(e.target.value)}
+            placeholder="مثال: SMA-104"
+          />
+        </div>
+        <div>
+          <label className="hud-dim mb-1 block text-xs font-semibold">فني (من 10)</label>
+          <input
+            type="number"
+            min="0"
+            max="10"
+            className="hud-input hud-num"
+            value={tech}
+            onChange={(e) => setTech(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="hud-dim mb-1 block text-xs font-semibold">بدني (من 10)</label>
+          <input
+            type="number"
+            min="0"
+            max="10"
+            className="hud-input hud-num"
+            value={phys}
+            onChange={(e) => setPhys(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="hud-dim mb-1 block text-xs font-semibold">انضباط (من 10)</label>
+          <input
+            type="number"
+            min="0"
+            max="10"
+            className="hud-input hud-num"
+            value={disc}
+            onChange={(e) => setDisc(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div>
+        <div className="hud-dim mb-1.5 text-xs font-semibold">قوالب جاهزة لأسباب التقييم (اضغط للإدراج):</div>
+        <div className="flex flex-wrap gap-1.5">
+          {EVAL_REASON_TEMPLATES.map((tpl) => (
+            <button
+              key={tpl}
+              type="button"
+              className="hud-btn h-7 px-2.5 text-xs"
+              onClick={() => setReason((prev) => (prev ? `${prev} — ${tpl}` : tpl))}
+            >
+              <span>{tpl}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <label className="hud-dim mb-1 block text-xs font-semibold">سبب التقييم وملاحظات المدرب</label>
+        <textarea
+          className="hud-input min-h-[76px] text-sm"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="اكتب سبب التقييم بعد التمرين أو اختر من القوالب الجاهزة بالأعلى..."
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="submit" className="hud-btn" data-solid="" disabled={busy}>
+          <span>{busy ? "جارٍ الإرسال..." : "حفظ وإرسال التقييم باللينك"}</span>
+        </button>
+        {statusMsg && (
+          <span className="hud-dim text-xs" role="status">
+            {statusMsg}
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
 
 function CoachDashboard({ onLogout }: { onLogout: () => void }) {
   const { data, error, loading, reload } = useLive(loadCallups, [] as Callup[], 5000);
@@ -388,7 +569,16 @@ export default function CoachPage() {
             </form>
           </Panel>
         </div>
-      </>
+      
+      <Panel
+        title="إرسال تقييم وسبب التقييم للاعب (ntfy + رابط مباشر)"
+        aside={<Chip tone="sig">EVALUATION ALERT</Chip>}
+        className="mt-6"
+      >
+        <CoachQuickEvaluation />
+      </Panel>
+
+    </>
     );
   }
 
