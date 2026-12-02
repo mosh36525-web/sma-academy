@@ -388,26 +388,51 @@ function PlayerView() {
             aside={<Chip tone="ok">EVALUATION</Chip>}
           >
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5 transition hover:border-white/25">
                 <div className="hud-dim text-xs">فني</div>
                 <div className="hud-num mt-1 text-lg font-bold text-white">
                   {Number((player as unknown as Record<string, unknown>).technical_rating ?? (player as unknown as Record<string, unknown>).technicalRating ?? 0)}/10
                 </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-red-500/80 transition-all duration-300"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, Number((player as unknown as Record<string, unknown>).technical_rating ?? (player as unknown as Record<string, unknown>).technicalRating ?? 0) * 10))}%`,
+                    }}
+                  />
+                </div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5 transition hover:border-white/25">
                 <div className="hud-dim text-xs">بدني</div>
                 <div className="hud-num mt-1 text-lg font-bold text-white">
                   {Number((player as unknown as Record<string, unknown>).physical_rating ?? (player as unknown as Record<string, unknown>).physicalRating ?? 0)}/10
                 </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-emerald-400/80 transition-all duration-300"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, Number((player as unknown as Record<string, unknown>).physical_rating ?? (player as unknown as Record<string, unknown>).physicalRating ?? 0) * 10))}%`,
+                    }}
+                  />
+                </div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5">
+
+              <div className="rounded-xl border border-white/10 bg-black/40 p-2.5 transition hover:border-white/25">
                 <div className="hud-dim text-xs">انضباط</div>
                 <div className="hud-num mt-1 text-lg font-bold text-white">
                   {Number((player as unknown as Record<string, unknown>).discipline_rating ?? (player as unknown as Record<string, unknown>).disciplineRating ?? 0)}/10
                 </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className="h-full rounded-full bg-amber-400/80 transition-all duration-300"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, Number((player as unknown as Record<string, unknown>).discipline_rating ?? (player as unknown as Record<string, unknown>).disciplineRating ?? 0) * 10))}%`,
+                    }}
+                  />
+                </div>
               </div>
             </div>
-
             <div className="mt-3 rounded-xl border border-white/10 bg-black/35 p-3">
               <div className="hud-dim text-xs font-semibold">سبب التقييم وملاحظات المدرب</div>
               <p className="mt-1 text-sm leading-relaxed text-white">
