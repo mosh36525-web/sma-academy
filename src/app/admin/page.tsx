@@ -709,7 +709,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="hud-btn"
+              className="hud-btn transition hover:border-white/25"
               onClick={() => {
                 stats.reload();
                 players.reload();
@@ -724,7 +724,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
               <RefreshCw className="h-4 w-4" />
               <span>تحديث البيانات</span>
             </button>
-            <button type="button" className="hud-btn" data-tone="bad" onClick={onLogout}>
+            <button type="button" className="hud-btn transition hover:border-white/25" data-tone="bad" onClick={onLogout}>
               <LogOut className="h-4 w-4" />
               <span>خروج من الإدارة</span>
             </button>
@@ -755,7 +755,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="grid gap-1">
             <label className="hud-dim text-xs">عنوان الماتش</label>
             <input
-              className="hud-input"
+              className="hud-input transition focus:border-white/30"
               value={liveTitle}
               onChange={(e) => setLiveTitle(e.target.value)}
               placeholder="مثال: مباراة ودية تحت 16"
@@ -764,7 +764,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="grid gap-1">
             <label className="hud-dim text-xs">الفرق المتنافسة</label>
             <input
-              className="hud-input"
+              className="hud-input transition focus:border-white/30"
               value={liveTeams}
               onChange={(e) => setLiveTeams(e.target.value)}
               placeholder="مثال: أكاديمية المدينة × أحد"
@@ -782,7 +782,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="grid gap-1">
             <label className="hud-dim text-xs">حالة الشوط / الوقت</label>
             <input
-              className="hud-input"
+              className="hud-input transition focus:border-white/30"
               value={liveStatusLabel}
               onChange={(e) => setLiveStatusLabel(e.target.value)}
               placeholder="مباشر / الشوط الأول"
@@ -794,7 +794,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="grid gap-1">
             <label className="hud-dim text-xs">رابط البث المباشر (YouTube / فيديو مباشر / رابط خارجي)</label>
             <input
-              className="hud-input"
+              className="hud-input transition focus:border-white/30"
               dir="ltr"
               value={liveStreamUrl}
               onChange={(e) => setLiveStreamUrl(e.target.value)}
@@ -804,7 +804,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
           <div className="grid gap-1">
             <label className="hud-dim text-xs">ملاحظات أو تنويهات للجمهور</label>
             <input
-              className="hud-input"
+              className="hud-input transition focus:border-white/30"
               value={liveNotes}
               onChange={(e) => setLiveNotes(e.target.value)}
               placeholder="مثال: انطلاق صافرة الشوط الثاني"
@@ -879,7 +879,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
         <div className="mt-4 flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            className="hud-btn"
+            className="hud-btn transition hover:border-white/25"
             data-solid=""
             disabled={liveSaving}
             onClick={() => saveLiveMatch(true, "start")}
@@ -889,7 +889,7 @@ function AdminDashboardContent({ onLogout }: { onLogout: () => void }) {
 
           <button
             type="button"
-            className="hud-btn"
+            className="hud-btn transition hover:border-white/25"
             disabled={liveSaving}
             onClick={() => saveLiveMatch(true, "score")}
           >
