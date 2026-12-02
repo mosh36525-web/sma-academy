@@ -306,7 +306,7 @@ function CoachQuickEvaluation() {
             <button
               key={tpl}
               type="button"
-              className="hud-btn h-7 px-2.5 text-xs"
+              className="hud-btn h-7 px-2.5 text-xs transition hover:border-white/25"
               onClick={() => setReason((prev) => (prev ? `${prev} — ${tpl}` : tpl))}
             >
               <span>{tpl}</span>
@@ -318,7 +318,7 @@ function CoachQuickEvaluation() {
       <div>
         <label className="hud-dim mb-1 block text-xs font-semibold">سبب التقييم وملاحظات المدرب</label>
         <textarea
-          className="hud-input min-h-[76px] text-sm"
+          className="hud-input min-h-[76px] text-sm transition focus:border-white/30"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           placeholder="اكتب سبب التقييم بعد التمرين أو اختر من القوالب الجاهزة بالأعلى..."
