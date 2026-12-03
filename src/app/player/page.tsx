@@ -460,18 +460,46 @@ function PlayerView() {
                   <span className="text-xs font-normal text-zinc-400"> / 10</span>
                 </div>
               </div>
-              <div className="rounded-xl border border-white/10 bg-black/40 p-3">
-                <div className="hud-dim text-xs">حالة الاشتراك</div>
-                <div className="mt-1 text-base font-bold text-white">
-                  {String((player as unknown as Record<string, unknown>).subscription_status ?? (player as unknown as Record<string, unknown>).subscriptionStatus ?? "نشط")}
+              <div className="rounded-xl border border-white/10 bg-black/40 p-3 transition hover:border-white/25">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="hud-dim text-xs">حالة الاشتراك</div>
+                  <Chip
+                    tone={
+                      String((player as unknown as Record<string, unknown>).subscription_status ?? (player as unknown as Record<string, unknown>).subscriptionStatus ?? "نشط").includes("منتهي") ||
+                      String((player as unknown as Record<string, unknown>).subscription_status ?? (player as unknown as Record<string, unknown>).subscriptionStatus ?? "نشط").includes("موقوف")
+                        ? "wait"
+                        : "ok"
+                    }
+                  >
+                    {String((player as unknown as Record<string, unknown>).subscription_status ?? (player as unknown as Record<string, unknown>).subscriptionStatus ?? "نشط")}
+                  </Chip>
                 </div>
-                {String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "").trim() && (
-                  <div className="hud-dim hud-num mt-0.5 text-xs">
-                    حتى: {String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "")}
+                {String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "").trim() ? (
+                  <div className="hud-dim hud-num mt-2 text-xs">
+                    ساري حتى: <strong className="text-white">{String((player as unknown as Record<string, unknown>).subscription_until ?? (player as unknown as Record<string, unknown>).subscriptionUntil ?? "")}</strong>
                   </div>
+                ) : (
+                  <div className="hud-dim mt-2 text-xs">الحساب مفعل وجاهز للتدريبات</div>
                 )}
               </div>
             </div>
+            {/* PLAYER_COACH_NOTE_CARD */}
+            {(String((player as unknown as Record<string, unknown>).evaluation_note ?? (player as unknown as Record<string, unknown>).evaluationNote ?? (player as unknown as Record<string, unknown>).notes ?? "").trim() ||
+              String((player as unknown as Record<string, unknown>).updated_at ?? (player as unknown as Record<string, unknown>).updatedAt ?? "").trim()) && (
+              <div className="mt-3 rounded-xl border border-white/10 bg-black/35 p-3 text-xs">
+                {String((player as unknown as Record<string, unknown>).evaluation_note ?? (player as unknown as Record<string, unknown>).evaluationNote ?? (player as unknown as Record<string, unknown>).notes ?? "").trim() && (
+                  <div className="leading-relaxed text-zinc-200">
+                    <span className="hud-dim ml-1.5 font-semibold">توجيه المدرب:</span>
+                    {String((player as unknown as Record<string, unknown>).evaluation_note ?? (player as unknown as Record<string, unknown>).evaluationNote ?? (player as unknown as Record<string, unknown>).notes ?? "")}
+                  </div>
+                )}
+                {String((player as unknown as Record<string, unknown>).updated_at ?? (player as unknown as Record<string, unknown>).updatedAt ?? "").trim() && (
+                  <div className="hud-dim hud-num mt-1.5 text-[11px]">
+                    آخر تحديث: {String((player as unknown as Record<string, unknown>).updated_at ?? (player as unknown as Record<string, unknown>).updatedAt ?? "")}
+                  </div>
+                )}
+              </div>
+            )}
           </Panel>
 
           {acceptedCallup && !acceptedCallup.closed && (
