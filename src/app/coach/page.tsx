@@ -190,6 +190,22 @@ function CoachQuickEvaluation() {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
+  const [roster, setRoster] = useState<Array<{ code?: string; access_code?: string; name?: string }>>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/players")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!active || !d) return;
+        const list = Array.isArray(d) ? d : Array.isArray(d.players) ? d.players : [];
+        setRoster(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSaveAndNotify(e: FormEvent) {
     e.preventDefault();
@@ -256,7 +272,27 @@ function CoachQuickEvaluation() {
     <form onSubmit={handleSaveAndNotify} className="grid gap-3.5">
       <div className="grid gap-3 sm:grid-cols-4">
         <div>
-          <label className="hud-dim mb-1 block text-xs font-semibold">كود اللاعب</label>
+          <label className="hud-dim mb-1 block text-xs font-semibold">كود اللاعب (أو اختر من القائمة)</label>
+          {roster.length > 0 && (
+            <select
+              className="hud-input mb-1.5 text-xs"
+              value=""
+              onChange={(e) => {
+                if (e.target.value) setPlayerCode(e.target.value);
+              }}
+            >
+              <option value="">— اختيار سريع من اللاعبين —</option>
+              {roster.map((item, idx) => {
+                const cVal = String(item.code || item.access_code || "").trim().toUpperCase();
+                if (!cVal) return null;
+                return (
+                  <option key={`${cVal}-${idx}`} value={cVal}>
+                    {cVal}{item.name ? ` — ${item.name}` : ""}
+                  </option>
+                );
+              })}
+            </select>
+          )}
           <input
             className="hud-input hud-num uppercase"
             value={playerCode}
@@ -342,6 +378,12 @@ function CoachQuickEvaluation() {
 
 function CoachDashboard({ onLogout }: { onLogout: () => void }) {
   const { data, error, loading, reload } = useLive(loadCallups, [] as Callup[], 5000);
+  const [callupFilter, setCallupFilter] = useState<"all" | "open" | "closed">("all");
+  const filteredCallups = data.filter((item) => {
+    if (callupFilter === "open") return !item.closed;
+    if (callupFilter === "closed") return Boolean(item.closed);
+    return true;
+  });
   const active = data.filter((c) => !c.closed);
   const sum = active.reduce(
     (a, c) => ({
